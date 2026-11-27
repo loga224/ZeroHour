@@ -1,5 +1,26 @@
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { redact } from './env.ts';
+
+/**
+ * Resolve the native CLI binary exactly as @flagsmith/cli's own launcher does, and run it
+ * WITHOUT a shell (npx.cmd/npx.ps1 shims hang or are blocked on some Windows setups).
+ */
+function cliBinary(): string {
+  const map: Record<string, [string, string]> = {
+    win32_x64: ['@flagsmith/cli_windows_amd64', 'flagsmith.exe'],
+    win32_arm64: ['@flagsmith/cli_windows_arm64', 'flagsmith.exe'],
+    darwin_x64: ['@flagsmith/cli_darwin_amd64', 'flagsmith'],
+    darwin_arm64: ['@flagsmith/cli_darwin_arm64', 'flagsmith'],
+    linux_x64: ['@flagsmith/cli_linux_amd64', 'flagsmith'],
+    linux_arm64: ['@flagsmith/cli_linux_arm64', 'flagsmith'],
+  };
+  const def = map[`${process.platform}_${process.arch}`];
+  if (!def) throw new Error(`Unsupported platform for the Flagsmith CLI: ${process.platform}_${process.arch}`);
+  const req = createRequire(import.meta.url);
+  return join(dirname(req.resolve(`${def[0]}/package.json`)), def[1]);
+}
 
 /**
  * Thin wrapper over the official Flagsmith CLI (v2, devDependency @flagsmith/cli).
@@ -9,8 +30,7 @@ import { redact } from './env.ts';
 export function cli(args: string[], opts: { environmentKey?: string; input?: unknown } = {}): { ok: boolean; status: number; json: unknown; text: string } {
   const full = [...args, ...(opts.environmentKey ? ['-e', opts.environmentKey] : [])];
   for (const a of full) if (!/^[\w.:/=@,{}"-]+$/.test(a)) throw new Error(`Unsafe CLI argument: ${a}`);
-  const r = spawnSync('npx', ['--no-install', 'flagsmith', ...full], {
-    shell: process.platform === 'win32',
+  const r = spawnSync(cliBinary(), [...full, '--no-input'], {
     encoding: 'utf8',
     input: opts.input === undefined ? undefined : JSON.stringify(opts.input),
     timeout: 60_000,

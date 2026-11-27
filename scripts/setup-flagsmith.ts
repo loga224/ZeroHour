@@ -48,19 +48,26 @@ const conns = listOf(wh.json);
 if (conns.length === 0) fail(`No warehouse connected for the ${cohort} environment. In Flagsmith: Environment Settings → Warehouse → Flagsmith → Enable.`);
 console.log(`  ${conns.length} connection(s): ${conns.map((c) => String(c.status ?? c.state ?? 'unknown')).join(', ')}`);
 
+// Feature commands are project-scoped: derive the project from the environment (no flagsmith.json needed).
+const envInfo = api(env, 'GET', `${base}/`);
+const projectId = (envInfo.json as Record<string, unknown> | null)?.project;
+if (typeof projectId !== 'number') fail('Could not resolve the project for this environment', envInfo.text.slice(0, 300));
+const P = ['--project', String(projectId)];
+console.log(`\n  environment "${String((envInfo.json as Record<string, unknown>).name)}" in project ${String(projectId)}`);
+
 step(`Ensuring multivariate flag "${FLAG_KEY}" (value "${CONTROL_VALUE}" = control, variation key "${TREATMENT_KEY}")`);
-let feat = cli(['feature', 'get', FLAG_KEY, '--json'], { environmentKey: env });
+let feat = cli(['feature', 'get', FLAG_KEY, '--json', ...P], { environmentKey: env });
 if (!feat.ok) {
-  const created = cli(['feature', 'create', FLAG_KEY, '--value', CONTROL_VALUE, '--enabled'], { environmentKey: env });
+  const created = cli(['feature', 'create', FLAG_KEY, '--value', CONTROL_VALUE, '--enabled', ...P], { environmentKey: env });
   if (!created.ok) fail('Feature create failed', created.text);
-  feat = cli(['feature', 'get', FLAG_KEY, '--json'], { environmentKey: env });
+  feat = cli(['feature', 'get', FLAG_KEY, '--json', ...P], { environmentKey: env });
 }
 const findVariant = () =>
   findDeep(feat.json, (o) => o.key === TREATMENT_KEY || o.string_value === TREATMENT_KEY || (o.value === TREATMENT_KEY && 'id' in o));
 if (!findVariant()) {
-  const v = cli(['feature', 'variant', 'add', FLAG_KEY, '--value', TREATMENT_KEY, '--key', TREATMENT_KEY, '--weight', '0'], { environmentKey: env });
+  const v = cli(['feature', 'variant', 'add', FLAG_KEY, '--value', TREATMENT_KEY, '--key', TREATMENT_KEY, '--weight', '0', ...P], { environmentKey: env });
   if (!v.ok) fail('Variant add failed', v.text);
-  feat = cli(['feature', 'get', FLAG_KEY, '--json'], { environmentKey: env });
+  feat = cli(['feature', 'get', FLAG_KEY, '--json', ...P], { environmentKey: env });
 }
 const featureId = (feat.json as Record<string, unknown> | null)?.id ?? findDeep(feat.json, (o) => o.name === FLAG_KEY && typeof o.id === 'number')?.id;
 const option = findVariant();

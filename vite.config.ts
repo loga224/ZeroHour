@@ -20,6 +20,8 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
+    // Hermetic tests: never inherit real Flagsmith keys from a developer's .env (no network calls).
+    env: { VITE_FLAGSMITH_ENVIRONMENT_KEY: '', VITE_ENABLE_VISITOR_TRIALS: '', VITE_FLAGSMITH_EXPERIMENT_URL: '' },
     include: ['tests/**/*.test.{ts,tsx}'],
   },
 });

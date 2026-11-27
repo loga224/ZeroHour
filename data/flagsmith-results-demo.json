@@ -1,0 +1,63 @@
+{
+  "source": "flagsmith",
+  "cohort": "demo",
+  "fetchedAt": "2026-11-27T06:41:42.960Z",
+  "experimentId": 973,
+  "experimentName": "ZH-001 Incident Recovery Strategy Optimization [demo + smoke]",
+  "experimentStatus": "running",
+  "results": {
+    "results": {
+      "as_of": "2026-11-27T06:41:42.440844Z",
+      "last_error_at": null,
+      "refresh_requested_at": "2026-11-27T06:41:42.363843Z",
+      "payload": {
+        "metrics": [
+          {
+            "variants": {
+              "control": {
+                "n": 5,
+                "sum": 5,
+                "sum_squares": 5
+              },
+              "conservative": {
+                "n": 5,
+                "sum": 4,
+                "sum_squares": 4
+              }
+            },
+            "inference": {
+              "conservative": null
+            },
+            "metric_id": 1029,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-27T06:00:00+00:00",
+                  "converted_identities": {
+                    "control": 5,
+                    "conservative": 4
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          }
+        ],
+        "srm_p_value": null,
+        "exposures_timeseries": {
+          "points": [
+            {
+              "bucket": "2026-11-27T06:00:00+00:00",
+              "new_identities": {
+                "control": 5,
+                "conservative": 5
+              }
+            }
+          ],
+          "granularity": "hour"
+        }
+      },
+      "is_final": false
+    }
+  }
+}
