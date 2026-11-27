@@ -3,7 +3,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Card, Empty, PageHeader, Stat, Tag } from '../components/ui';
 import { useAnalysis } from '../data/useAnalysis';
 import { FLAG_KEY } from '../experiment/constants';
-import { ENV_KEY, EXPERIMENT_URL, connect, isConfigured } from '../experiment/flagsmithBrowser';
+import { ENV_KEY, EXPERIMENT_URL, VISITOR_TRIALS_ENABLED, connect, isConfigured } from '../experiment/flagsmithBrowser';
 import { getVisitorIdentity } from '../experiment/identity';
 import { integration, type LogEntry } from '../experiment/integrationLog';
 import { CONFIG_VERSION } from '../sim/config';
@@ -24,7 +24,10 @@ export default function Diagnostics() {
       exposures: ev.filter((e) => e.eventType === 'exposure').length,
       flushed: ev.filter((e) => e.deliveryStatus === 'flushed').length,
       failedEvents: ev.filter((e) => e.deliveryStatus === 'failed').length,
-      duplicates: a.runs.reduce((n, r) => n + r.counts.duplicatesBlocked, 0) + ev.filter((e) => e.deliveryStatus === 'skipped_duplicate').length,
+      // counts.duplicatesBlocked already includes every skipped_duplicate event — don't double count.
+      duplicates: a.runs.reduce((n, r) => n + r.counts.duplicatesBlocked, 0),
+      unconfirmed: ev.filter((e) => e.deliveryStatus === 'unconfirmed').length,
+      sdkWarnings: a.runs.reduce((n, r) => n + (r.sdkLog?.length ?? 0), 0),
       excluded: trials.filter((t) => t.trialStatus === 'excluded'),
       intFailed: trials.filter((t) => t.trialStatus === 'integration_failed'),
       retried: trials.filter((t) => t.assignmentAttempts > 1).length,
@@ -53,7 +56,12 @@ export default function Diagnostics() {
       <h2 className="mb-2 text-sm font-semibold text-muted">Official runs (from run records)</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Exposures recorded" value={official.exposures} hint={`${official.runs} run(s)`} />
-        <Stat label="Events flushed" value={official.flushed} hint={`${official.failedEvents} failed`} tone={official.failedEvents ? 'warn' : 'ok'} />
+        <Stat
+          label="Events flushed (no SDK errors)"
+          value={official.flushed}
+          hint={`${official.unconfirmed} unconfirmed · ${official.failedEvents} failed · ${official.sdkWarnings} SDK warnings`}
+          tone={official.failedEvents || official.unconfirmed ? 'warn' : 'ok'}
+        />
         <Stat label="Duplicates blocked" value={official.duplicates} hint="idempotency ledger" />
         <Stat label="Excluded / failed / cancelled" value={`${official.excluded.length} / ${official.intFailed.length} / ${official.cancelled}`} hint={`${official.retried} assignment(s) needed retries`} tone={official.intFailed.length ? 'crit' : 'default'} />
       </div>
@@ -86,6 +94,8 @@ export default function Diagnostics() {
             {[
               ['VITE_FLAGSMITH_ENVIRONMENT_KEY', ENV_KEY ? `set (${ENV_KEY.slice(0, 4)}…)` : 'missing', !!ENV_KEY],
               ['VITE_FLAGSMITH_EXPERIMENT_URL', EXPERIMENT_URL ? 'set' : 'not set (optional)', true],
+              ['Live visitor trials (demo experiment)', VISITOR_TRIALS_ENABLED ? 'enabled' : 'disabled — read-only exploration', true],
+              ['Website Flagsmith environment', 'demo (official cohort uses a separate environment)', true],
               ['Flag key', FLAG_KEY, true],
               ['Simulation model version', CONFIG_VERSION, true],
               ['Server/admin secrets in bundle', 'none — runner & admin scripts are CLI-only', true],

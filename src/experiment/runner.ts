@@ -26,6 +26,18 @@ export interface RunOptions {
   onProgress?: (done: number, total: number, trial: ExperimentTrial) => void;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
+  /** Resume support: only these trial indices are executed (default: 0..sampleSize-1). */
+  indices?: number[];
+  /** Returns SDK-logged errors/warnings so far (the SDK flush never throws). */
+  sdkErrors?: () => { level: string; message: string }[];
+  gitCommit?: string | null;
+  gitDirty?: boolean | null;
+  deviation?: string | null;
+}
+
+/** Clamp a numeric option; NaN/undefined fall back to the default (never 0 workers). */
+export function clampOption(v: number | undefined, min: number, max: number, def: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def;
 }
 
 export function identityFor(runId: string, index: number): string {
@@ -144,8 +156,11 @@ export async function runBatch(client: ExperimentClient, ledger: EventLedger, o:
   if (!/^[a-z0-9-]{4,64}$/.test(o.runId)) throw new Error('runId must match [a-z0-9-]{4,64}');
   const now = o.now ?? (() => new Date());
   const sleep = o.sleep ?? defaultSleep;
-  const concurrency = Math.max(1, Math.min(10, o.concurrency ?? 4));
-  const minGapMs = 1000 / Math.max(0.5, Math.min(20, o.ratePerSecond ?? 6));
+  const concurrency = Math.floor(clampOption(o.concurrency, 1, 10, 4));
+  const minGapMs = 1000 / clampOption(o.ratePerSecond, 0.5, 20, 6);
+  const indices = o.indices ?? Array.from({ length: o.sampleSize }, (_, i) => i);
+  if (indices.some((i) => !Number.isInteger(i) || i < 0 || i >= o.sampleSize) || new Set(indices).size !== indices.length)
+    throw new Error('indices must be unique integers in [0, sampleSize)');
   const dupBefore = ledger.duplicatesBlocked;
   const run: ExperimentRun = {
     runId: o.runId,
@@ -157,6 +172,10 @@ export async function runBatch(client: ExperimentClient, ledger: EventLedger, o:
     completedSampleSize: 0,
     configurationVersion: CONFIG_VERSION,
     flagKey: FLAG_KEY,
+    gitCommit: o.gitCommit ?? null,
+    gitDirty: o.gitDirty ?? null,
+    deviation: o.deviation ?? null,
+    sdkLog: [],
     startedAt: now().toISOString(),
     completedAt: null,
     status: 'running',
@@ -167,32 +186,29 @@ export async function runBatch(client: ExperimentClient, ledger: EventLedger, o:
   };
   const trialOpts = { runId: o.runId, seed: o.seed, maxAssignmentAttempts: o.maxAssignmentAttempts ?? 3, retryBaseMs: o.retryBaseMs ?? 500, now, sleep };
 
-  let next = 0;
+  let cursor = 0;
   let lastStart = 0;
   let done = 0;
-  const results: ExperimentTrial[] = new Array(o.sampleSize);
+  const results = new Map<number, ExperimentTrial>();
   const worker = async () => {
     while (true) {
       if (o.signal?.aborted) return;
-      const i = next++;
-      if (i >= o.sampleSize) return;
+      const i = indices[cursor++];
+      if (i === undefined) return;
       const wait = lastStart + minGapMs - Date.now();
       lastStart = Math.max(Date.now(), lastStart + minGapMs);
       if (wait > 0) await sleep(wait);
       if (o.signal?.aborted) return;
       const t = await executeTrial(client, ledger, trialOpts, i, run.integrationEvents);
-      results[i] = t;
+      results.set(i, t);
       done++;
-      o.onProgress?.(done, o.sampleSize, t);
+      o.onProgress?.(done, indices.length, t);
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
 
-  for (let i = 0; i < o.sampleSize; i++) {
-    const t = results[i];
-    if (t) run.trials.push(t);
-  }
-  const cancelled = o.sampleSize - run.trials.length;
+  for (const i of [...results.keys()].sort((a, b) => a - b)) run.trials.push(results.get(i) as ExperimentTrial);
+  const cancelled = indices.length - run.trials.length;
   run.counts.completed = run.trials.filter((t) => t.trialStatus === 'completed').length;
   run.counts.excluded = run.trials.filter((t) => t.trialStatus === 'excluded').length;
   run.counts.integrationFailed = run.trials.filter((t) => t.trialStatus === 'integration_failed').length;
@@ -201,8 +217,11 @@ export async function runBatch(client: ExperimentClient, ledger: EventLedger, o:
 
   try {
     await client.flush();
-    run.flushStatus = 'flushed';
-    for (const e of run.integrationEvents) if (e.deliveryStatus === 'queued') e.deliveryStatus = 'flushed';
+    run.sdkLog = (o.sdkErrors?.() ?? []).slice(0, 50);
+    // The SDK flush resolves even when batches were dropped; logged SDK errors make delivery unconfirmed.
+    run.flushStatus = run.sdkLog.length > 0 ? 'flush_errors' : 'flushed';
+    const st = run.flushStatus === 'flushed' ? 'flushed' : 'unconfirmed';
+    for (const e of run.integrationEvents) if (e.deliveryStatus === 'queued') e.deliveryStatus = st;
   } catch {
     run.flushStatus = 'failed';
     for (const e of run.integrationEvents) if (e.deliveryStatus === 'queued') e.deliveryStatus = 'failed';
@@ -210,7 +229,7 @@ export async function runBatch(client: ExperimentClient, ledger: EventLedger, o:
   run.counts.eventsQueued = run.integrationEvents.filter((e) => e.deliveryStatus !== 'skipped_duplicate').length;
   run.counts.duplicatesBlocked = ledger.duplicatesBlocked - dupBefore;
   run.completedAt = now().toISOString();
-  run.status = o.signal?.aborted ? 'cancelled' : run.flushStatus === 'failed' ? 'failed' : 'completed';
+  run.status = o.signal?.aborted ? 'cancelled' : run.flushStatus === 'flushed' ? 'completed' : 'failed';
   return run;
 }
 

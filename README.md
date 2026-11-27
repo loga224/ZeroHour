@@ -84,8 +84,8 @@ Flagsmith decides which algorithm every experimental unit runs. Without it there
 | Step | Code | Flagsmith API |
 |---|---|---|
 | Flag | `recovery_strategy`: value `aggressive` = **control**, variation key `conservative` = **treatment** | `flagsmith feature create` / `feature variant add --key` |
-| Metrics | `recovery_success_under_120s` (primary, occurrence ↑), `secondary_failure_occurred` (guardrail ↓) | `experiment-metrics` API |
-| Experiment | 100% rollout, 50/50 split | `experiments` API + `/start/` |
+| Metric | `recovery_success_under_120s` (primary, occurrence ↑). The guardrail event `secondary_failure_occurred` is sent too, but the guardrail is analysed app-side. | `experiment-metrics` API (documented payload only) |
+| Experiment | 100% rollout, 50/50 split, in a separate **official** environment | `experiments` API + `/start/` |
 | Assignment + exposure | [`src/experiment/runner.ts`](src/experiment/runner.ts) | `@flagsmith/nodejs` `getExperimentFlag(flag, identity)` |
 | Outcomes | success only on safe recovery; ≤1 per identity | `trackEvent(name, { identifier, value, metadata })` |
 | Flush | end of run | `close()` |
@@ -107,7 +107,7 @@ This follows Flagsmith's [*Set up with a coding agent*](https://docs.flagsmith.c
   - virtual duration ≤ 120 s (inclusive)
 
   Failures send no success event. The denominator is exposures.
-- **Guardrail `secondary_failure_occurred`.** This was pre-registered. The treatment fails the guardrail if its secondary-failure rate is higher than control's and the 95% CI of the difference lies entirely above +5 pp.
+- **Guardrail `secondary_failure_occurred`.** This was pre-registered and is computed app-side from trial records. The treatment fails the guardrail if its secondary-failure rate is higher than control's and the 95% CI of the difference lies entirely above +5 pp.
 - **Secondary metrics (app-side).** Mean, median and p90 TTR; overall success; retries; scenario breakdown.
 
 Full write-up: [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
@@ -139,42 +139,62 @@ npm run dev               # http://localhost:5173
 
 The app works without Flagsmith in **local simulation mode**. Explore runs are clearly labelled and excluded from results.
 
+### Two Flagsmith environments (contamination control)
+
+ZeroHour uses two environments of one Flagsmith project. New projects already have *Development* and *Production*.
+
+| Environment | Used by | Purpose |
+|---|---|---|
+| **Demo** (Development) | the website + `verify:flagsmith` smoke tests | judges can play; never part of the official result |
+| **Official** (Production) | **only** `npm run experiment` | the pre-registered 500-unit cohort |
+
+The runner refuses to start if the two keys are identical, or if the public website key points at the official environment.
+
 ### Environment variables
 
 | Variable | Where | Purpose |
 |---|---|---|
-| `VITE_FLAGSMITH_ENVIRONMENT_KEY` | browser + Vercel | Client-side environment key (public) |
-| `VITE_FLAGSMITH_EXPERIMENT_URL` | browser (optional) | Link to the experiment in the Flagsmith dashboard |
-| `VITE_GITHUB_URL` | browser (optional) | Repo link on the Methodology page |
-| `FLAGSMITH_SERVER_KEY` | local only | Server-side key for the runner (`ser.…`) |
-| `FLAGSMITH_ENVIRONMENT_KEY` | local only | Client key; the CLI and admin API address environments by it |
-| `FLAGSMITH_EXPERIMENT_ID` | local only | Printed by `setup:flagsmith` |
+| `VITE_FLAGSMITH_ENVIRONMENT_KEY` | browser + Vercel | **Demo** environment client-side key (public by design) |
+| `VITE_ENABLE_VISITOR_TRIALS` | browser (optional) | `on` lets each visitor run one live trial in the demo experiment; off = read-only |
+| `VITE_FLAGSMITH_EXPERIMENT_URL` / `VITE_GITHUB_URL` | browser (optional) | Links shown in the app |
+| `FLAGSMITH_DEMO_ENVIRONMENT_KEY` / `FLAGSMITH_DEMO_SERVER_KEY` | local only | Demo environment keys (smoke tests) |
+| `FLAGSMITH_OFFICIAL_ENVIRONMENT_KEY` / `FLAGSMITH_OFFICIAL_SERVER_KEY` | local only | Official environment keys |
+| `FLAGSMITH_*_EXPERIMENT_ID` | local only | Printed by `setup:flagsmith` |
 
 Admin calls use your `npx flagsmith login` session. No admin token is stored in the repo.
 
 ## Running the experiment
 
 ```bash
-npx flagsmith login                 # browser sign-in (one-time)
-npx flagsmith init                  # choose project + environment
-# In Flagsmith: Environment Settings → Warehouse → Flagsmith → Enable
-npm run setup:flagsmith -- --start  # flag, variation, metrics, experiment; then start
-npm run verify:flagsmith            # 10-trial smoke run: prints assigned variants
-npm run experiment -- --n 500 --seed 20261127 --yes
-npm run results:fetch               # snapshot official results (refresh ≤ 1 / 5 min)
+npx flagsmith login                                   # browser sign-in (one-time)
+# In Flagsmith, for BOTH environments: Environment Settings → Warehouse → Flagsmith → Enable
+npm run setup:flagsmith -- --cohort demo --start      # flag, variation, metric, demo experiment
+npm run verify:flagsmith                              # 10-trial smoke run in the DEMO environment
+#   success looks like: both "aggressive (variant=control, inExperiment=true)" and
+#   "conservative (variant=conservative, inExperiment=true)" lines, flush=flushed
+npm run setup:flagsmith -- --cohort official --start  # official experiment
+npm run experiment -- --yes                           # pre-registered: 500 units, seed 20261127
+npm run results:fetch                                 # official snapshot (refresh ≤ 1 per 5 min)
 git add data/ && git commit -m "ZH-001 results" && git push   # redeploys the site
 ```
 
-Allowed sample sizes are 10, 50, 100, 250, 500 and 1000. Batches over 100 require `--yes`. Ctrl-C cancels safely: in-flight trials finish, events flush and a partial run file is written.
+- **Pre-registration guard.** The official run follows [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md). It refuses a different N or seed, a second cohort, or uncommitted code unless you pass `--deviation "<reason>"`.
+- **Interruptions.** Ctrl-C finishes in-flight trials, flushes events and saves a partial run. Finish it with `npm run experiment -- --resume <runId> --yes`.
+- **Delivery check.** If the SDK logs any event-delivery error, the run is marked `failed`, with delivery "unconfirmed".
+- **Shared flag.** If Flagsmith won't allow the flag in two active experiments at once, end the demo experiment in the dashboard after the smoke test passes. The website then shows assignment only.
 
 ## Testing
 
 ```bash
 npm run typecheck && npm run lint && npm test && npm run build
-npm run calibrate   # paired model sanity sweep (diagnostic only, no Flagsmith calls)
+npm run qa:browser   # real-browser QA (system Edge/Chrome): 3 viewports, all pages, workflows, screenshots
+npm run calibrate    # paired model sanity sweep (diagnostic only, no Flagsmith calls)
+npm run sensitivity  # assumption sensitivity sweep → docs/SENSITIVITY.md (diagnostic only)
 ```
 
-There are 45 Vitest tests. They cover:
+Browser QA: 65/65 checks passing, with screenshots in [docs/BROWSER_QA.md](docs/BROWSER_QA.md).
+
+There are 55 Vitest tests. They cover:
 - deterministic scenarios
 - virtual-clock ordering
 - concurrent vs dependency-aware scheduling
@@ -190,12 +210,13 @@ There are 45 Vitest tests. They cover:
 - empty and insufficient data
 - CSV formula-injection safety
 - UI smoke tests for all six pages, including an Explore run and a counterfactual replay
+- audit regressions: disabled flag, NaN options, resume, SDK delivery errors, cohort-isolation guards, extreme seeds
 
 ## Deployment (Vercel)
 
 1. Push the repo to GitHub (public).
 2. On vercel.com → **Add New Project** → import the repo. The framework is detected as Vite; [`vercel.json`](vercel.json) sets the build, SPA rewrites and security headers.
-3. Add the environment variable `VITE_FLAGSMITH_ENVIRONMENT_KEY` (and optionally `VITE_FLAGSMITH_EXPERIMENT_URL` and `VITE_GITHUB_URL`).
+3. Add the environment variable `VITE_FLAGSMITH_ENVIRONMENT_KEY` = the **demo** environment's client-side key. Optionally add `VITE_ENABLE_VISITOR_TRIALS=on`, `VITE_FLAGSMITH_EXPERIMENT_URL` and `VITE_GITHUB_URL`. **Never** put a server key or the official environment's key here.
 4. Deploy. Every `git push` (for example, new run files) redeploys automatically.
 
 ## Results
@@ -205,7 +226,8 @@ There are 45 Vitest tests. They cover:
 ## Limitations
 
 - All incidents are synthetic. Conclusions depend on the model's structure and parameter ranges and do **not** prove real-world effectiveness.
-- The model was sanity-checked with a paired sweep before freezing (see METHODOLOGY). Other plausible parameters could change the answer.
+- The modeled mechanisms largely set the *direction* of the result. In a diagnostic sweep ([docs/SENSITIVITY.md](docs/SENSITIVITY.md)), conservative had the higher safe rate in 11 of 11 perturbations, and the gap narrowed to +1.3 pp when early-start crash risk was halved. The experiment quantifies the trade-off these assumptions imply.
+- The guardrail (secondary failures) is computed app-side. It is not configured in Flagsmith, because the API spelling for "lower is better" metrics is undocumented.
 - Five services and four scenario families simplify real systems. Per-scenario cells are exploratory and not separately powered.
 - Visitor trials (one per browser identity) add real units, but they are a small fraction of the synthetic cohort.
 
@@ -215,6 +237,20 @@ There are 45 Vitest tests. They cover:
 - More strategies (canary restart, circuit-breaker-first) as extra flag variations.
 - Segment-targeted experiments by severity.
 - Export a recovery playbook from the winning variant.
+
+## Documentation
+
+| Doc | Contents |
+|---|---|
+| [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md) | Frozen plan: N, seed, outcome, exclusions, analysis |
+| [docs/METHODOLOGY.md](docs/METHODOLOGY.md) | Model, metrics, integrity rules |
+| [docs/SENSITIVITY.md](docs/SENSITIVITY.md) | What drives the result (diagnostic) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Code structure, trial lifecycle, security |
+| [docs/BEGINNER_EXPLANATION.md](docs/BEGINNER_EXPLANATION.md) | Plain-English walkthrough + practice questions |
+| [docs/JUDGE_QA.md](docs/JUDGE_QA.md) | 25 hard questions, honest answers |
+| [docs/COMPETITION_COMPLIANCE.md](docs/COMPETITION_COMPLIANCE.md) | Rule-by-rule compliance |
+| [docs/BROWSER_QA.md](docs/BROWSER_QA.md) | Real-browser QA report + screenshots |
+| [FINAL_AUDIT_REPORT.md](FINAL_AUDIT_REPORT.md) | Audit findings, fixes, remaining actions |
 
 ## License
 

@@ -25,10 +25,15 @@ src/
   workers/batch.worker.ts  paired model diagnostic off the main thread
   components/, pages/      UI (React + Tailwind; Recharts lazy-loaded)
 scripts/
-  run-experiment.ts        official runner (@flagsmith/nodejs)
-  setup-flagsmith.ts       idempotent flag/metric/experiment setup via the Flagsmith CLI
+  run-experiment.ts        runner (@flagsmith/nodejs): --cohort demo|official, pre-registration guards,
+                           SDK log capture (delivery errors), --resume
+  setup-flagsmith.ts       idempotent flag/metric/experiment setup via the Flagsmith CLI (--cohort)
   fetch-results.ts         official results snapshot
-  calibrate.ts             paired model sanity sweep
+  calibrate.ts             paired model sanity sweep (diagnostic)
+  sensitivity.ts           assumption sensitivity sweep → docs/SENSITIVITY.md (diagnostic)
+  browser-qa.ts            real-browser QA via system Edge/Chrome (playwright-core)
+  lib/cohort.ts            environment isolation guards + git provenance
+  lib/cli.ts, lib/env.ts   CLI wrapper (explicit environment), env helpers
 data/runs/                 committed run records (*.json + *.csv)
 ```
 
@@ -74,9 +79,19 @@ sequenceDiagram
 
 `IntegrationEvent` holds `eventId` (the idempotency key `identity:event`), `trialId`, `eventType`, `deliveryStatus`, `retryCount` and `timestamp`.
 
+## Cohort isolation
+
+```mermaid
+flowchart LR
+  Web["Public website<br/>(VITE key = DEMO env)"] -->|assignment; live trials only if enabled| Demo[("Flagsmith DEMO env<br/>demo + smoke experiment")]
+  Smoke["npm run verify:flagsmith"] --> Demo
+  Official["npm run experiment<br/>(pre-registration guards)"] --> Off[("Flagsmith OFFICIAL env<br/>ZH-001 experiment")]
+  Off -->|npm run results:fetch| Snap["data/flagsmith-results.json"] --> Web
+```
+
 ## Security and privacy
 
-- The browser bundle contains only the public client-side environment key. The server key lives only in local `.env`, and admin access is the developer's CLI login session.
+- The browser bundle contains only the **demo** environment's public client-side key. The production bundle was scanned and contains no server keys or admin tokens. The server key lives only in local `.env`, and admin access is the developer's CLI login session.
 - Official batches can't be started from the public site. The runner validates its inputs (allowed sizes, seed, runId pattern) and requires `--yes` for batches over 100.
 - Identities are random anonymous ids, so no personal data is collected or sent.
 - Log text is sanitized (control characters stripped, length capped). CSV export neutralises formula injection.

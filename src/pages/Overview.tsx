@@ -51,6 +51,20 @@ export default function Overview() {
         }
       />
 
+      <ol className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="How ZeroHour works">
+        {[
+          ['1 · The problem', 'Restart everything fast, or recover in dependency order? Speed vs. cascading failures.'],
+          ['2 · Two strategies', 'Aggressive (parallel restarts) vs. conservative (dependency-ordered, validated). Same simulated world.'],
+          ['3 · Flagsmith decides', `The ${FLAG_KEY} flag assigns each incident a strategy and records exposure + outcome events.`],
+          ['4 · The evidence', 'Primary metric: safe recovery within 120 simulated seconds. See Results for the official cohort.'],
+        ].map(([t, d]) => (
+          <li key={t} className="card p-3">
+            <div className="text-xs font-semibold uppercase tracking-wider text-accent">{t}</div>
+            <p className="mt-1 text-sm text-slate-300">{d}</p>
+          </li>
+        ))}
+      </ol>
+
       {!isConfigured() && (
         <div className="mb-4">
           <Notice tone="warn">
@@ -62,8 +76,8 @@ export default function Overview() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Completed incidents" value={a.loading ? '…' : allTrials} hint={`eligible official units · ${a.pooledRuns.length} run(s)`} />
-        <Stat label="Safe recovery rate" value={pct(total ? safeTotal / total : null)} hint="pooled, ≤120s, no unresolved failures" tone="ok" />
-        <Stat label="Mean time to recover" value={secs(meanAll)} hint="simulated seconds, successful recoveries" tone="accent" />
+        <Stat label="Safe recovery rate" value={pct(total ? safeTotal / total : null)} hint="both arms pooled — per-arm in Results" tone="ok" />
+        <Stat label="Mean time to recover" value={secs(meanAll)} hint="both arms pooled, simulated s, successes only" tone="accent" />
         <Stat label="Trials w/ secondary failure" value={pct(total ? secondaryTrials / total : null)} hint={`${secondaryTrials} of ${total}`} tone="warn" />
       </div>
 

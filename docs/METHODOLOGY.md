@@ -1,5 +1,7 @@
 # ZH-001 Methodology (pre-registered)
 
+> The binding plan, enforced in code, is in [PREREGISTRATION.md](PREREGISTRATION.md). The assumption sensitivity sweep is in [SENSITIVITY.md](SENSITIVITY.md).
+
 This file was written **before** the official cohort was collected. The simulation parameters are frozen as `zh-sim-1.0.0` ([`src/sim/config.ts`](../src/sim/config.ts)). Any change to them requires a new `CONFIG_VERSION`, and analysis pools only one version at a time.
 
 ## 1. Design
@@ -30,7 +32,7 @@ This file was written **before** the official cohort was collected. The simulati
 
 A failed trial sends no success event. The denominator is all exposed units. At most one success event is sent per identity.
 
-**Guardrail — `secondary_failure_occurred`** (occurrence, lower is better). A trial counts as one if any of these happened:
+**Guardrail — `secondary_failure_occurred`** (lower is better; **analysed app-side**). The event is sent to Flagsmith, but it is not configured as a Flagsmith experiment metric, because the API spelling for "decrease" directions is undocumented and we don't guess API values. A trial counts as one if any of these happened:
 - a cascading crash
 - a decayed degraded service
 - replica inconsistency
@@ -57,6 +59,8 @@ A failed trial sends no success event. The denominator is all exposed units. At 
   - assignment failures after 3 attempts with exponential backoff
 - **No outcome filtering.** Every completed trial is kept, whatever its outcome.
 - **Not in the experiment:** Explore runs, counterfactual replays and the local Web-Worker diagnostic. None of them sends anything to Flagsmith.
+- **Environment isolation.** The official cohort uses its own Flagsmith environment. Smoke tests and the public website (including optional live visitor trials) use a separate demo environment. `resolveCohort` ([scripts/lib/cohort.ts](../scripts/lib/cohort.ts)) refuses mixed-up keys.
+- **Outcome evaluation.** The 120 s rule is evaluated on the exact virtual time; records store it rounded to 0.01 s. The audit made this change and verified that it changed none of the 8,000 sweep outcomes, so the model version stays `zh-sim-1.0.0`.
 
 ## 5. Analysis plan
 
@@ -86,6 +90,8 @@ The model shows a real trade-off:
 - Conservative is safer but slower.
 - Gateway failures are close to a tie.
 - High-severity database outages are hard for both.
+
+**Transparency note.** This sweep informed our expectations, and the choice of N = 500, before the experiment. The follow-up sensitivity analysis ([SENSITIVITY.md](SENSITIVITY.md)) shows that the direction of the safety gap held in every perturbation we tried; fragility mattered most. The official experiment is therefore a **randomized evaluation of the frozen model**, not independent validation of real-world behaviour.
 
 The experiment results will **not** be these numbers: the experiment observes each unit under a single, Flagsmith-assigned strategy. This sweep is reported for transparency, because it shows what the model predicts. The experiment's job is to confirm, with real assignment and event ingestion, what the Flagsmith analysis concludes.
 

@@ -28,6 +28,9 @@ export function usePlayback(result: TrialResult | null, speed: number) {
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [realMs, setRealMs] = useState(0);
+  // The result the current clock belongs to. Until the reset effect runs for a new result,
+  // the stale clock must not be reported (otherwise a new run briefly looks "done").
+  const [owner, setOwner] = useState<TrialResult | null>(null);
   const raf = useRef<number | null>(null);
   const last = useRef<number | null>(null);
   const end = result?.durationSeconds ?? 0;
@@ -43,6 +46,7 @@ export function usePlayback(result: TrialResult | null, speed: number) {
     stop();
     setT(0);
     setRealMs(0);
+    setOwner(result);
     if (!result) return;
     if (prefersReducedMotion()) {
       setT(result.durationSeconds);
@@ -72,11 +76,12 @@ export function usePlayback(result: TrialResult | null, speed: number) {
     };
   }, [playing, result, speed, end]);
 
+  const current = owner === result;
   return {
-    t,
+    t: current ? t : 0,
     playing,
-    realMs,
-    done: !!result && t >= end,
+    realMs: current ? realMs : 0,
+    done: !!result && current && t >= end,
     pause: stop,
     resume: () => result && t < end && setPlaying(true),
     skip: () => {

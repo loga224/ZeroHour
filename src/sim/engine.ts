@@ -210,11 +210,12 @@ export abstract class RecoveryRun {
     const fin = this.finished as { status: TrialStatus; t: number };
     const allServicesRestored = this.affected.every((s) => this.isReady(s));
     const durationSeconds = round(fin.t);
+    // Evaluate the objective on the exact virtual time; rounding is for display/records only.
     const { recoverySuccess, safeRecoveryUnder120s } = evaluateOutcome({
       allServicesRestored,
       healthChecksPassed: this.healthChecksPassed,
       unresolvedSecondaryFailures: this.unresolvedSecondary,
-      durationSeconds,
+      durationSeconds: fin.t,
     });
     this.log(
       'outcome',

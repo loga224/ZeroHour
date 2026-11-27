@@ -1,6 +1,12 @@
 import type { ScenarioType, Severity, Strategy, TrialStatus } from '../sim/types';
 
-export type DeliveryStatus = 'queued' | 'flushed' | 'skipped_duplicate' | 'not_applicable' | 'failed';
+/**
+ * Delivery status of an event as far as the SDK can tell us.
+ * - `flushed`: the SDK flush completed and the SDK logged NO error/warning during the run.
+ * - `unconfirmed`: the SDK logged errors (its flush never throws; failed batches are logged/dropped).
+ * Final confirmation is only possible by reconciling with the official Flagsmith results.
+ */
+export type DeliveryStatus = 'queued' | 'flushed' | 'unconfirmed' | 'skipped_duplicate' | 'not_applicable' | 'failed';
 
 /** One experimental unit (one identity = one incident). Persisted in data/runs/*.json. */
 export interface ExperimentTrial {
@@ -41,8 +47,16 @@ export interface IntegrationEvent {
 export interface ExperimentRun {
   runId: string;
   experimentId: string;
+  /** official = pre-registered cohort in the official Flagsmith environment; smoke = demo/smoke environment. */
   kind: 'official' | 'smoke';
   label: string;
+  /** Git commit of the code that produced the run, and whether the tree had uncommitted changes. */
+  gitCommit?: string | null;
+  gitDirty?: boolean | null;
+  /** Documented deviation from the pre-registered plan, if any. */
+  deviation?: string | null;
+  /** Errors/warnings the Flagsmith SDK logged during the run (sanitized). */
+  sdkLog?: { level: string; message: string }[];
   seed: number;
   requestedSampleSize: number;
   completedSampleSize: number;
@@ -51,7 +65,7 @@ export interface ExperimentRun {
   startedAt: string;
   completedAt: string | null;
   status: 'running' | 'completed' | 'cancelled' | 'failed';
-  flushStatus: 'flushed' | 'failed' | 'pending';
+  flushStatus: 'flushed' | 'flush_errors' | 'failed' | 'pending';
   counts: {
     completed: number;
     excluded: number;

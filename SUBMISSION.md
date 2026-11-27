@@ -23,6 +23,12 @@ ZeroHour is a laboratory for that decision:
 - randomized assignment, exposure tracking and outcome events, all through Flagsmith Experimentation
 - an analysis that refuses to declare a winner without evidence
 
+## Integrity (why the result can be trusted as an experiment)
+
+- **Pre-registered and enforced in code.** N = 500, seed 20261127, outcome, exclusions and analysis are all fixed in advance ([docs/PREREGISTRATION.md](docs/PREREGISTRATION.md)).
+- **Contamination isolation.** The official cohort runs in its own Flagsmith environment. The public site and smoke tests use a demo environment.
+- **Honest about the model.** The sensitivity analysis ([docs/SENSITIVITY.md](docs/SENSITIVITY.md)) shows that the modeled crash-on-early-start mechanism largely sets the direction of the result. We present the experiment as an evaluation of the model, not of real infrastructure.
+
 ## Innovation
 
 - **Common random numbers.** Both algorithms consume identical pre-sampled random draws, so a **counterfactual replay** of any incident isolates the effect of the algorithm. It is shown in the UI and never sent to Flagsmith.
@@ -44,7 +50,7 @@ Remove Flagsmith and ZeroHour can only run local diagnostics. It cannot produce 
 - **Hypothesis.** H₀: no difference in the safe-recovery rate. H₁: the rates differ.
 - **Variants.** `aggressive` (control, the flag value) vs `conservative` (variation key), 50/50, 100% rollout.
 - **Primary metric.** `recovery_success_under_120s`, an occurrence metric.
-- **Guardrail.** `secondary_failure_occurred`, with a +5 pp rule fixed in advance.
+- **Guardrail.** Secondary-failure rate (event `secondary_failure_occurred`), with a +5 pp rule fixed in advance. It is analysed app-side, because the Flagsmith API value for a "decrease" metric is undocumented.
 - **Unit.** One anonymous identity = one incident. The synthetic cohort comes from `npm run experiment`.
 
 See [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
@@ -59,7 +65,7 @@ _Not yet collected. This section is filled only from `data/runs/*.json` and the 
 - **Simulation.** A pure TypeScript engine shared between the browser and the Node runner.
 - **Flagsmith.** `@flagsmith/nodejs` 9.5 (runner), `@flagsmith/flagsmith` 12.6 (browser) and the official Flagsmith CLI v2 (setup and results).
 - **Persistence.** Committed JSON run records, so there's no database and no cost.
-- **Tests.** 45 Vitest tests.
+- **Tests.** 55 Vitest tests, plus a real-browser QA suite (65 checks, 3 viewports, screenshots).
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 

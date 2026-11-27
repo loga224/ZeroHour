@@ -14,11 +14,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "calibrate": "tsx scripts/calibrate.ts",
+    "sensitivity": "tsx scripts/sensitivity.ts",
+    "qa:browser": "tsx scripts/browser-qa.ts",
     "setup:flagsmith": "tsx scripts/setup-flagsmith.ts",
-    "verify:flagsmith": "tsx scripts/run-experiment.ts --n 10 --label smoke",
-    "experiment": "tsx scripts/run-experiment.ts",
-    "results:fetch": "tsx scripts/fetch-results.ts",
-    "data:index": "tsx scripts/build-index.ts"
+    "verify:flagsmith": "tsx scripts/run-experiment.ts --cohort demo --n 10",
+    "experiment": "tsx scripts/run-experiment.ts --cohort official",
+    "results:fetch": "tsx scripts/fetch-results.ts"
   },
   "dependencies": {
     "@flagsmith/flagsmith": "^12.6.0",
@@ -43,6 +44,8 @@
     "eslint-plugin-react-hooks": "^5.0.0",
     "globals": "^15.12.0",
     "jsdom": "^25.0.1",
+    "pino": "^10.4.0",
+    "playwright-core": "^1.65.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "tsx": "^4.19.2",

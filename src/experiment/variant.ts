@@ -27,6 +27,7 @@ export type Assignment =
 export function parseAssignment(flag: FlagLike | null | undefined): Assignment {
   if (!flag) return { ok: false, reason: 'flag_missing' };
   if (flag.isDefault) return { ok: false, reason: 'flag_default_handler' };
+  if (flag.enabled === false) return { ok: false, reason: 'flag_disabled' };
   const value = typeof flag.value === 'string' ? flag.value.trim() : flag.value;
   let strategy: Strategy | null = null;
   if (value === CONTROL_VALUE) strategy = CONTROL_VALUE;

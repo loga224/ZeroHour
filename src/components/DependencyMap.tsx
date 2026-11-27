@@ -4,10 +4,10 @@ import { stateStyle } from './ui';
 
 const POS: Record<ServiceId, { x: number; y: number }> = {
   gateway: { x: 260, y: 50 },
-  auth: { x: 140, y: 160 },
+  auth: { x: 150, y: 160 },
   payment: { x: 380, y: 160 },
   database: { x: 260, y: 270 },
-  cache: { x: 60, y: 270 },
+  cache: { x: 72, y: 270 },
 };
 const W = 130;
 const H = 46;

@@ -5,11 +5,13 @@ import { Timeline } from '../components/Timeline';
 import { Card, Notice, PageHeader, StateBadge, StrategyPill, Tag } from '../components/ui';
 import { FLAG_KEY } from '../experiment/constants';
 import {
+  VISITOR_TRIALS_ENABLED,
   connect,
   isConfigured,
   loadVisitorTrial,
   runOfficialVisitorTrial,
   visitorScenario,
+  type OfficialVisitorTrial,
 } from '../experiment/flagsmithBrowser';
 import { getVisitorIdentity } from '../experiment/identity';
 import { integration } from '../experiment/integrationLog';
@@ -66,7 +68,10 @@ function OutcomeCard({ r, label }: { r: TrialResult; label: string }) {
 export default function IncidentLab() {
   const identity = useMemo(() => getVisitorIdentity(), []);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
-  const [mode, setMode] = useState<Mode>(isConfigured() ? 'official' : 'explore');
+  // Public exploration is the default; live trials are opt-in and go to the DEMO experiment only.
+  const [mode, setMode] = useState<Mode>('explore');
+  const [delivery, setDelivery] = useState<OfficialVisitorTrial['delivery'] | null>(null);
+  const [revealedFor, setRevealedFor] = useState<TrialResult | null>(null);
   const [prior, setPrior] = useState(() => loadVisitorTrial());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,9 +94,16 @@ export default function IncidentLab() {
   }, [identity.id]);
 
   const assigned = assignment?.ok ? assignment.strategy : null;
-  const exploreStrategy: Strategy = assigned ?? manualStrategy;
+  const [strategyTouched, setStrategyTouched] = useState(false);
+  // Explore defaults to the Flagsmith-assigned strategy but either can be chosen (diagnostic only).
+  const exploreStrategy: Strategy = strategyTouched || !assigned ? manualStrategy : assigned;
   const shown = view === 'counterfactual' && counterfactual ? counterfactual : primary;
   const pb = usePlayback(shown, speed);
+  // Once the primary run has finished playing, keep its outcome visible (e.g. while a counterfactual plays).
+  useEffect(() => {
+    if (pb.done && view === 'primary' && primary) setRevealedFor(primary);
+  }, [pb.done, view, primary]);
+  const primaryRevealed = !!primary && revealedFor === primary;
   const states = shown ? statesAt(shown, pb.t) : null;
   const visible = useMemo(() => (shown ? shown.timeline.filter((e) => e.t <= pb.t) : []), [shown, pb.t]);
   const cascaded = useMemo(
@@ -112,6 +124,7 @@ export default function IncidentLab() {
     setView('primary');
     setRunKind(kind);
     setSelected(null);
+    if (kind === 'explore') setDelivery(null);
   };
 
   const runOfficial = async () => {
@@ -124,6 +137,7 @@ export default function IncidentLab() {
       return;
     }
     start(out.scenario, out.result, 'official');
+    setDelivery(out.delivery);
     setPrior(loadVisitorTrial());
   };
 
@@ -185,14 +199,14 @@ export default function IncidentLab() {
               )}
             </dl>
             <p className="mt-3 text-xs text-muted">
-              Assignment comes from Flagsmith for this anonymous identity. It is read without recording an exposure; the exposure is recorded only when
-              you run your official trial.
+              Assignment comes from Flagsmith (demo environment) for this anonymous identity. It is read without recording an exposure; an exposure
+              is recorded only if you run a live trial.
             </p>
           </Card>
 
           <Card>
             <div role="tablist" aria-label="Lab mode" className="mb-4 grid grid-cols-2 gap-1 rounded-md bg-panel p-1">
-              {(['official', 'explore'] as const).map((m) => (
+              {(['explore', 'official'] as const).map((m) => (
                 <button
                   key={m}
                   role="tab"
@@ -200,7 +214,7 @@ export default function IncidentLab() {
                   onClick={() => setMode(m)}
                   className={`rounded px-2 py-1.5 text-sm ${mode === m ? 'bg-card text-ink' : 'text-muted hover:text-ink'}`}
                 >
-                  {m === 'official' ? 'Official trial' : 'Explore'}
+                  {m === 'official' ? 'Live trial' : 'Explore'}
                 </button>
               ))}
             </div>
@@ -208,9 +222,13 @@ export default function IncidentLab() {
             {mode === 'official' ? (
               <div className="space-y-3 text-sm">
                 <p className="text-slate-300">
-                  One visitor = one experimental unit. Your scenario is derived from your identity (never from your variant), the exposure is recorded
-                  with <span className="font-mono text-xs">getExperimentFlag</span>, and the outcome is sent once.
+                  Run one real trial in the <b>demo</b> Flagsmith experiment: your scenario is derived from your identity (never from your variant), the
+                  exposure is recorded with <span className="font-mono text-xs">getExperimentFlag</span>, and the outcome is sent once.
                 </p>
+                <Notice tone="accent">
+                  The official ZH-001 cohort runs in a separate Flagsmith environment that this website never touches, so live trials cannot
+                  contaminate it.
+                </Notice>
                 <div className="rounded-md border border-line bg-panel p-2.5 text-xs">
                   <div className="text-muted">Your incident</div>
                   <div className="mt-0.5 font-medium">
@@ -222,14 +240,29 @@ export default function IncidentLab() {
                 </div>
                 {prior ? (
                   <Notice tone="ok">
-                    Official trial already recorded ({prior.strategy}, {prior.safe ? 'safe' : 'not safe'}, {secs(prior.duration)}). Further runs use Explore mode.
+                    Live trial already recorded for this identity ({prior.strategy}, {prior.safe ? 'safe' : 'not safe'}, {secs(prior.duration)}). Further runs use
+                    Explore mode.
                   </Notice>
                 ) : (
-                  <button className="btn-primary w-full" disabled={!isConfigured() || busy || !assignment?.ok} onClick={runOfficial}>
-                    <Siren className="h-4 w-4" /> {busy ? 'Recording…' : 'Run my official trial'}
+                  <button
+                    className="btn-primary w-full"
+                    disabled={!isConfigured() || !VISITOR_TRIALS_ENABLED || busy || !assignment?.ok || !assignment.inExperiment}
+                    onClick={runOfficial}
+                  >
+                    <Siren className="h-4 w-4" /> {busy ? 'Recording…' : 'Run my live trial'}
                   </button>
                 )}
-                {!isConfigured() && <Notice tone="warn">Flagsmith key not configured in this build — official trials disabled.</Notice>}
+                {!isConfigured() && <Notice tone="warn">Flagsmith key not configured in this build — live trials disabled.</Notice>}
+                {isConfigured() && !VISITOR_TRIALS_ENABLED && (
+                  <Notice tone="warn">Live trials are switched off in this deployment. Your assignment above is still read live from Flagsmith.</Notice>
+                )}
+                {assignment?.ok && !assignment.inExperiment && VISITOR_TRIALS_ENABLED && (
+                  <Notice tone="warn">Your identity is not enrolled in a running demo experiment, so no exposure can be recorded.</Notice>
+                )}
+                {delivery === 'flush_failed' && <Notice tone="crit">Events could not be flushed — this trial may not appear in Flagsmith.</Notice>}
+                {delivery === 'flush_requested' && (
+                  <Notice tone="ok">Events flushed to the demo experiment. The SDK cannot confirm each event; Flagsmith's dashboard is the source of truth.</Notice>
+                )}
                 {error && <Notice tone="crit">{error}</Notice>}
               </div>
             ) : (
@@ -275,20 +308,26 @@ export default function IncidentLab() {
                 </div>
                 <div>
                   <span className="label">Strategy</span>
-                  {assigned ? (
-                    <p className="mt-1 text-sm">
-                      Using your Flagsmith-assigned <StrategyPill strategy={assigned} />
+                  <div className="mt-1 grid grid-cols-2 gap-1" role="group" aria-label="Recovery strategy">
+                    {STRATEGIES.map((s) => (
+                      <button
+                        key={s}
+                        className={`btn-ghost ${exploreStrategy === s ? 'border-accent' : ''}`}
+                        aria-pressed={exploreStrategy === s}
+                        onClick={() => {
+                          setManualStrategy(s);
+                          setStrategyTouched(true);
+                        }}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                    <p className="col-span-2 text-xs text-muted">
+                      {assigned
+                        ? `Defaults to your Flagsmith-assigned strategy (${assigned}). Choosing manually is diagnostic only.`
+                        : 'Local simulation mode: no Flagsmith assignment available — strategy chosen manually, never counted.'}
                     </p>
-                  ) : (
-                    <div className="mt-1 grid grid-cols-2 gap-1">
-                      {STRATEGIES.map((s) => (
-                        <button key={s} className={`btn-ghost ${manualStrategy === s ? 'border-accent' : ''}`} aria-pressed={manualStrategy === s} onClick={() => setManualStrategy(s)}>
-                          {s}
-                        </button>
-                      ))}
-                      <p className="col-span-2 text-xs text-muted">Local simulation mode: strategy chosen manually (no Flagsmith assignment available).</p>
-                    </div>
-                  )}
+                  </div>
                 </div>
                 <button className="btn-primary w-full" onClick={runExplore}>
                   <Play className="h-4 w-4" /> Inject incident
@@ -304,7 +343,7 @@ export default function IncidentLab() {
               <span className="flex flex-wrap items-center gap-2">
                 {scenario ? `${SCENARIO_INFO[scenario.type].title} · ${scenario.severity}` : 'No active incident'}
                 {shown && <StrategyPill strategy={shown.strategy} />}
-                {shown && (view === 'counterfactual' ? <Tag tone="warn">counterfactual · diagnostic</Tag> : runKind === 'official' ? <Tag tone="ok">official trial</Tag> : <Tag>explore · local</Tag>)}
+                {shown && (view === 'counterfactual' ? <Tag tone="warn">counterfactual · diagnostic</Tag> : runKind === 'official' ? <Tag tone="ok">live trial · demo experiment</Tag> : <Tag>explore · local</Tag>)}
               </span>
             }
             right={
@@ -377,7 +416,7 @@ export default function IncidentLab() {
                 )}
               </>
             ) : (
-              <div className="py-16 text-center text-sm text-muted">Run your official trial or inject an incident in Explore mode.</div>
+              <div className="py-16 text-center text-sm text-muted">Inject an incident in Explore mode (or run your live trial).</div>
             )}
           </Card>
 
@@ -386,9 +425,9 @@ export default function IncidentLab() {
               <Timeline entries={visible} />
             </Card>
             <Card title="Outcome & counterfactual">
-              {primary && pb.done ? (
+              {primary && (primaryRevealed || (pb.done && view === 'primary')) ? (
                 <div className="space-y-3">
-                  <OutcomeCard r={primary} label={runKind === 'official' ? 'Official outcome' : 'Explore outcome'} />
+                  <OutcomeCard r={primary} label={runKind === 'official' ? 'Live trial outcome (demo experiment)' : 'Explore outcome'} />
                   {counterfactual ? (
                     <>
                       <OutcomeCard r={counterfactual} label="Counterfactual (same seed)" />

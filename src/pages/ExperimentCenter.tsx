@@ -160,8 +160,8 @@ export default function ExperimentCenter() {
             (seed, index) <i>before</i> assignment, a real Flagsmith variant, and its outcome events.
           </p>
           <pre className="mt-3 overflow-x-auto rounded-md bg-panel p-3 font-mono text-xs text-sky-200">
-{`npm run verify:flagsmith          # 10-trial smoke run
-npm run experiment -- --n 500 --seed 20261127 --yes
+{`npm run verify:flagsmith          # 10-trial smoke run (DEMO environment)
+npm run experiment -- --yes       # pre-registered: 500 units, seed 20261127 (OFFICIAL env)
 npm run results:fetch             # official Flagsmith snapshot`}
           </pre>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Terminal className="h-3.5 w-3.5" /> Bounded concurrency (4), rate-limited (6/s), retries with backoff, Ctrl-C cancels safely.</p>

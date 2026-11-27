@@ -26,3 +26,25 @@ export const HYPOTHESIS = {
 };
 
 export const ALLOWED_SAMPLE_SIZES = [10, 50, 100, 250, 500, 1000] as const;
+
+/**
+ * Pre-registered official plan (docs/PREREGISTRATION.md). The official runner refuses to
+ * deviate (sample size, seed, repeat cohorts) unless a written --deviation reason is given,
+ * which is then stored in the run record.
+ */
+export const PREREGISTERED_PLAN = {
+  sampleSize: 500,
+  seed: 20261127,
+  allocation: '50/50',
+  rollout: 100,
+} as const;
+
+/**
+ * Cohort isolation: the official cohort lives in its own Flagsmith environment ("official",
+ * e.g. Production). Smoke tests and the public website use a separate "demo" environment
+ * (e.g. Development), so neither can contaminate the official experiment.
+ */
+export const EXPERIMENT_NAMES = {
+  official: EXPERIMENT_NAME,
+  demo: `${EXPERIMENT_NAME} [demo + smoke]`,
+} as const;

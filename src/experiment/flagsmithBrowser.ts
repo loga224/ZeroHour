@@ -10,9 +10,31 @@ export const ENV_KEY = (import.meta.env.VITE_FLAGSMITH_ENVIRONMENT_KEY as string
 const API_URL = (import.meta.env.VITE_FLAGSMITH_API_URL as string | undefined)?.trim() || '';
 export const EXPERIMENT_URL = (import.meta.env.VITE_FLAGSMITH_EXPERIMENT_URL as string | undefined)?.trim() || '';
 export const isConfigured = (): boolean => ENV_KEY.length > 0;
+/**
+ * Visitor trials send events to the DEMO environment's experiment (the website is never pointed at
+ * the official environment). Off by default: public exploration is read-only unless explicitly enabled.
+ */
+export const VISITOR_TRIALS_ENABLED = (import.meta.env.VITE_ENABLE_VISITOR_TRIALS as string | undefined)?.trim().toLowerCase() === 'on';
+const CONNECT_TIMEOUT_MS = 8000;
 
 const ledger = new EventLedger(localStorageLedger('zh.ledger.v1'));
 let initPromise: Promise<Assignment> | null = null;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const id = setTimeout(() => reject(new Error(`timed out after ${ms / 1000}s`)), ms);
+    p.then(
+      (v) => {
+        clearTimeout(id);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(id);
+        reject(e);
+      },
+    );
+  });
+}
 
 /** Identify the visitor and read (without recording exposure) the assigned variant. */
 export function connect(identity: string): Promise<Assignment> {
@@ -23,21 +45,31 @@ export function connect(identity: string): Promise<Assignment> {
   initPromise ??= (async () => {
     integration.update({ status: 'connecting' });
     try {
-      await flagsmith.init({
-        environmentID: ENV_KEY,
-        identity,
-        enableEvents: true,
-        cacheFlags: false,
-        ...(API_URL ? { api: API_URL } : {}),
-        onError: (e: Error) => integration.log('error', 'config', `Flagsmith error: ${sanitize(e.message)}`),
-      });
-      const a = parseAssignment(flagsmith.getAllFlags()[FLAG_KEY]);
+      let initError: string | null = null;
+      await withTimeout(
+        flagsmith.init({
+          environmentID: ENV_KEY,
+          identity,
+          // Events pipeline only when visitor trials are enabled — read-only otherwise.
+          ...(VISITOR_TRIALS_ENABLED ? { enableEvents: true } : {}),
+          cacheFlags: false,
+          ...(API_URL ? { api: API_URL } : {}),
+          onError: (e: Error) => {
+            initError = sanitize(e.message);
+            integration.log('error', 'config', `Flagsmith error: ${initError}`);
+          },
+        }),
+        CONNECT_TIMEOUT_MS,
+      );
       const flag = flagsmith.getAllFlags()[FLAG_KEY];
+      const a = parseAssignment(flag);
+      // "Connected" only if Flagsmith actually returned our flag for this identity.
+      if (!flag) throw new Error(initError ?? `flag "${FLAG_KEY}" not returned — invalid key or flag missing in this environment`);
       integration.update({
         status: 'connected',
         lastCheck: new Date().toISOString(),
         lastError: null,
-        experimentSeen: flag?.experiment ? { id: flag.experiment.id, name: flag.experiment.name } : null,
+        experimentSeen: flag.experiment ? { id: flag.experiment.id, name: flag.experiment.name } : null,
       });
       integration.log(
         a.ok ? 'success' : 'warn',
@@ -62,6 +94,8 @@ export interface OfficialVisitorTrial {
   assignment: Assignment & { ok: true };
   result: TrialResult;
   outcomeSent: boolean;
+  /** 'flush_requested' = SDK flush resolved (the SDK does not report per-event delivery). */
+  delivery: 'flush_requested' | 'flush_failed';
   at: string;
 }
 
@@ -85,6 +119,7 @@ export function visitorScenario(identity: string): Scenario {
  * strategy is used, simulates, sends outcome events at most once per identity, and flushes.
  */
 export async function runOfficialVisitorTrial(identity: string): Promise<OfficialVisitorTrial | { error: string }> {
+  if (!VISITOR_TRIALS_ENABLED) return { error: 'Visitor trials are disabled in this deployment (exploration only).' };
   const pre = await connect(identity);
   if (!pre.ok) return { error: `Flagsmith assignment unavailable (${pre.reason}).` };
   if (ledger.has(identity, 'trial')) {
@@ -122,13 +157,15 @@ export async function runOfficialVisitorTrial(identity: string): Promise<Officia
   if (result.secondaryFailureCount > 0) send(EVENTS.guardrail, result.secondaryFailureCount);
   const outcomeSent = result.safeRecoveryUnder120s ? send(EVENTS.primary, 1) : false;
   if (!result.safeRecoveryUnder120s) integration.log('info', 'outcome', 'Recovery not safe within 120s — no success conversion sent (counts as failure)');
+  let delivery: OfficialVisitorTrial['delivery'] = 'flush_requested';
   try {
     await flagsmith.flushEvents();
     integration.bump('flushes');
-    integration.log('success', 'flush', 'Events flushed to Flagsmith');
+    integration.log('info', 'flush', 'Flush requested — the SDK does not confirm per-event delivery; verify in the Flagsmith dashboard');
   } catch (e) {
+    delivery = 'flush_failed';
     integration.bump('flushFailures');
-    integration.log('error', 'flush', `Flush failed (SDK will retry): ${sanitize(e instanceof Error ? e.message : e)}`);
+    integration.log('error', 'flush', `Flush failed: ${sanitize(e instanceof Error ? e.message : e)}`);
   }
   const at = new Date().toISOString();
   try {
@@ -139,5 +176,5 @@ export async function runOfficialVisitorTrial(identity: string): Promise<Officia
   } catch {
     /* ignore */
   }
-  return { identity, scenario, assignment: a, result, outcomeSent, at };
+  return { identity, scenario, assignment: a, result, outcomeSent, delivery, at };
 }
