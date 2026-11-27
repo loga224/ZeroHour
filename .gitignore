@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+*.log
+.env
+.env.*
+!.env.example
+.flagsmith
+flagsmith.json
+flagsmith.env
+.vercel
+data/ledger.json
+.DS_Store

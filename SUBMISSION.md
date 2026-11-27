@@ -1,0 +1,77 @@
+# ZeroHour — Hackathon Submission
+
+**Project:** ZeroHour — Experimental Incident Recovery Intelligence
+**Hackathon:** WeMakeDevs × Flagsmith "Toggle Wars"
+**Track:** 01 — Test Something Real
+**Repository:** _add the public GitHub URL after pushing_
+**Live demo:** _add the Vercel URL after deploying_
+**Demo video:** _add link_
+
+## Short description
+
+ZeroHour runs a real Flagsmith A/B experiment on incident-recovery algorithms. Simulated outages hit a five-service dependency graph, and Flagsmith assigns each incident either an *aggressive* or a *conservative* recovery algorithm. Exposures and outcomes flow into Flagsmith Experimentation, which tells us which strategy recovers safely within a 120-second objective more often.
+
+## Problem
+
+When production breaks, engineers have to choose between rapid parallel recovery and cautious dependency-aware recovery. The fast option can cascade; the safe option can blow the recovery objective. Most teams make this choice on intuition, because running a controlled experiment during a real outage isn't an option.
+
+## Solution
+
+ZeroHour is a laboratory for that decision:
+- reproducible incident scenarios on a virtual dependency graph, run in a discrete-event simulator
+- two genuinely different recovery algorithms
+- randomized assignment, exposure tracking and outcome events, all through Flagsmith Experimentation
+- an analysis that refuses to declare a winner without evidence
+
+## Innovation
+
+- **Common random numbers.** Both algorithms consume identical pre-sampled random draws, so a **counterfactual replay** of any incident isolates the effect of the algorithm. It is shown in the UI and never sent to Flagsmith.
+- **Pre-registered integrity.** The scenario is generated before assignment, the model is frozen and versioned, there is an idempotency ledger, and exclusions are recorded with reasons. A paired sanity sweep was published before data collection.
+- **Visitors are real units.** Every browser identity can contribute exactly one official trial. The scenario comes from the identity, never from the variant.
+
+## Why Flagsmith is essential (not optional)
+
+The `recovery_strategy` multivariate flag *is* the experiment.
+- Flagsmith's deterministic bucketing decides which algorithm each unit runs. ZeroHour has no assignment logic of its own.
+- `getExperimentFlag` records the exposure at the moment the strategy is used.
+- `trackEvent` sends the conversion, `recovery_success_under_120s`, and the guardrail event.
+- Flagsmith's warehouse and Bayesian engine produce the official result.
+
+Remove Flagsmith and ZeroHour can only run local diagnostics. It cannot produce an experimental result.
+
+## Experiment design
+
+- **Hypothesis.** H₀: no difference in the safe-recovery rate. H₁: the rates differ.
+- **Variants.** `aggressive` (control, the flag value) vs `conservative` (variation key), 50/50, 100% rollout.
+- **Primary metric.** `recovery_success_under_120s`, an occurrence metric.
+- **Guardrail.** `secondary_failure_occurred`, with a +5 pp rule fixed in advance.
+- **Unit.** One anonymous identity = one incident. The synthetic cohort comes from `npm run experiment`.
+
+See [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+
+## Actual experiment results
+
+_Not yet collected. This section is filled only from `data/runs/*.json` and the official Flagsmith snapshot (`data/flagsmith-results.json`)._
+
+## Technical architecture
+
+- **Frontend.** React 18, Vite, TypeScript (strict), Tailwind and Recharts, deployed as a static site on Vercel.
+- **Simulation.** A pure TypeScript engine shared between the browser and the Node runner.
+- **Flagsmith.** `@flagsmith/nodejs` 9.5 (runner), `@flagsmith/flagsmith` 12.6 (browser) and the official Flagsmith CLI v2 (setup and results).
+- **Persistence.** Committed JSON run records, so there's no database and no cost.
+- **Tests.** 45 Vitest tests.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Limitations
+
+- Results depend on the simulation model and do not prove real-world effectiveness.
+- The parameter ranges are plausible but synthetic.
+- Per-scenario findings are exploratory.
+
+## Future potential
+
+- Calibrate scenarios from real postmortems.
+- Add more strategies as flag variations.
+- Use segment-targeted experiments by service tier.
+- Promote the winning strategy into a runbook through the same flag.
