@@ -14,7 +14,9 @@ _Last updated: 2026-11-27, after the live Flagsmith execution. See [FINAL_AUDIT_
 | Browser SDK live connection (demo environment) | **VERIFIED** | Browser QA: "Flagsmith connected", demo experiment #973 seen |
 | Browser live visitor trial (sending events) | **IMPLEMENTED BUT NOT VERIFIED** | Disabled by default; needs `VITE_ENABLE_VISITOR_TRIALS=on` |
 | Production build, no secrets in bundle | **VERIFIED** | Build; bundle scan (no official key, no server keys) |
-| GitHub repo, Vercel deployment | **BLOCKED BY EXTERNAL CONFIGURATION** | Needs the developer's accounts |
-| Demo video | **NOT IMPLEMENTED** | Developer records it from [DEMO_SCRIPT.md](DEMO_SCRIPT.md) |
+| Public GitHub repo | **VERIFIED** | https://github.com/loga224/ZeroHour (public) |
+| Vercel deployment | **VERIFIED** | https://zerohour-ochre.vercel.app — live browser QA 66/66 ([docs/BROWSER_QA_LIVE.md](docs/BROWSER_QA_LIVE.md)) |
+| Demo video | **VERIFIED (file)**; upload pending | `submission-assets/ZeroHour_Demo_Final.mp4`, 2:37, 1080p, synthetic narration, captions; not in git |
+| Hackathon submission | **NOT DONE** | Developer submits after a final review |
 | Warehouse status label | Note | Both connections still report `pending_connection`, although events are ingested and analysed |
 | Dev-tooling vulnerabilities (Vite 5 / Vitest 2) | Remaining P2 | Production deps: 0 vulnerabilities |

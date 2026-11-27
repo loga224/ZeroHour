@@ -10,4 +10,7 @@ flagsmith.json
 flagsmith.env
 .vercel
 data/ledger.json
+submission-assets/
+*.mp4
+*.webm
 .DS_Store

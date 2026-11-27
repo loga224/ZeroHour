@@ -1,7 +1,8 @@
 # ZeroHour — Demo Script and Shot Plan (target 2:40, hard limit 3:00)
 
 **Before recording** (not in the last hour before the deadline):
-- Done: the official cohort has run (experiment #1017) and the snapshot is committed. Remaining: deploy the site.
+- **An automated video already exists:** `submission-assets/ZeroHour_Demo_Final.mp4` (2:37, 1080p). It was recorded from the live site with a synthetic narration voice, and follows this plan closely; see `submission-assets/Video_Recording_Plan.md`. Use this script only if you want to record your own version.
+- Done: the official cohort has run (experiment #1017), and the site is deployed at https://zerohour-ochre.vercel.app.
 - Tab 1: the deployed site. Set `VITE_ENABLE_VISITOR_TRIALS=on` in Vercel if you want to show shot 3; it only touches the demo experiment #973. Tab 2: the Flagsmith dashboard on the **official** experiment #1017 (Production).
 - Use a fresh browser profile so the live trial is available.
 - The numbers in shots 6–7 are the real official results ([docs/RESULTS.md](docs/RESULTS.md)). Never say "significant", and don't claim real-world superiority.
@@ -17,7 +18,7 @@
 | 7 | 2:10–2:25 | **Flagsmith dashboard tab** on the official experiment #1017: exposures per variation, chance to beat control, credible interval. (Or the "Official Flagsmith analysis" panel at the bottom of Results.) | "And this is Flagsmith's own Bayesian analysis, which matches our local records exactly: a 22% relative lift, credible interval 13 to 32 percent, and a 99.9999% chance conservative beats control — inside this model." |
 | 8 | 2:25–2:40 | **Methodology**, or briefly show docs/SENSITIVITY.md. | "Honest limits: it's a simulation, and our sensitivity analysis shows the result depends mostly on how often early restarts crash. The plan was pre-registered and enforced in code. This is how you'd A/B test a runbook change before production. ZeroHour — recover faster, prove it's safer." |
 
-**End card (2 s):** ZeroHour — Recover faster. Prove it's safer. · GitHub URL
+**End card (2 s):** ZeroHour — Recover faster. Prove it's safer. · https://github.com/loga224/ZeroHour · https://zerohour-ochre.vercel.app
 
 **Recording tips**
 - 1920×1080, browser zoom 110%.

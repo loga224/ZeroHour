@@ -188,3 +188,15 @@ The report and 23 screenshots (3.1 MB) are in [docs/BROWSER_QA.md](docs/BROWSER_
 2. Import the repo on Vercel and set `VITE_FLAGSMITH_ENVIRONMENT_KEY` = the Development client key. Optionally set `VITE_ENABLE_VISITOR_TRIALS=on` (it affects only demo experiment #973), plus `VITE_FLAGSMITH_EXPERIMENT_URL` and `VITE_GITHUB_URL`.
 3. Record the demo video (DEMO_SCRIPT.md) and submit before 8 PM IST on 29 Nov.
 4. Optional, your decision: end experiment #1017 in the Flagsmith dashboard to freeze the results. This is irreversible; an ended experiment cannot be restarted. Leaving it running changes nothing, because no further official traffic will be sent.
+
+## 16. Release (2026-11-27)
+
+| Item | Result | Status |
+|---|---|---|
+| Final secret and privacy scan | All 4 revisions and the tag were scanned. Neither environment key appeared in history, and there were no `ser.` server keys (the only regex hits were `browser.newContext`) and no personal emails. Commit author is loga224's GitHub no-reply address. `.env`, `.env.local` (Vercel OIDC token) and `.vercel/` are git-ignored, and `.vercelignore` blocks `.env*`, ledger and media from upload. | VERIFIED |
+| GitHub | https://github.com/loga224/ZeroHour: public, with the description, homepage and 11 topics. Created with the official GitHub CLI as loga224. | VERIFIED |
+| Vercel | https://zerohour-ochre.vercel.app (project `zerohour`). Public variables only: `VITE_FLAGSMITH_ENVIRONMENT_KEY` (the Development client key) and `VITE_GITHUB_URL`. Visitor trials are off. The live JS contains the public demo key only, with no official or server keys. Security headers are present. | VERIFIED |
+| Live-site browser QA | 66/66 checks against the deployment ([docs/BROWSER_QA_LIVE.md](docs/BROWSER_QA_LIVE.md)) | VERIFIED |
+| Demo video | 2:36.9 MP4, 1920×1080, H.264/AAC, recorded from the live site with burned-in captions, an SRT file and synthetic text-to-speech narration (disclosed). It is outside git, in `submission-assets/`. | VERIFIED (file) |
+| Warehouse status | Both Flagsmith warehouse connections still report `pending_connection`, although events are received (32 and 1,608) and results are computed. This is unexplained and disclosed. | Open (non-blocking) |
+| Experiment #1017 | Left running; not modified or ended. | As instructed |

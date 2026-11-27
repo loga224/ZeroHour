@@ -2,6 +2,8 @@
 
 > **Recover faster. Prove it's safer.**
 
+**Live demo:** https://zerohour-ochre.vercel.app · **Source:** https://github.com/loga224/ZeroHour · **Official experiment:** Flagsmith #1017 — [results](docs/RESULTS.md)
+
 ZeroHour is an incident-recovery laboratory. It runs a **real Flagsmith Experimentation A/B test** to compare two recovery algorithms, *aggressive* and *conservative*, on reproducible, simulated service failures. The goal is evidence about which one is safer *before* you trust either in production.
 
 Built for **WeMakeDevs × Flagsmith "Toggle Wars"**, Track 01: *Test Something Real*.

@@ -3,9 +3,9 @@
 **Project:** ZeroHour — Experimental Incident Recovery Intelligence
 **Hackathon:** WeMakeDevs × Flagsmith "Toggle Wars"
 **Track:** 01 — Test Something Real
-**Repository:** _add the public GitHub URL after pushing_
-**Live demo:** _add the Vercel URL after deploying_
-**Demo video:** _add link_
+**Repository:** https://github.com/loga224/ZeroHour
+**Live demo:** https://zerohour-ochre.vercel.app
+**Demo video:** _add the upload link (local file: `submission-assets/ZeroHour_Demo_Final.mp4`, 2:37)_
 
 ## Short description
 

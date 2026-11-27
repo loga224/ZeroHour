@@ -1,0 +1,14 @@
+# Never upload local secrets or bulky local artefacts to Vercel.
+.env
+.env.*
+!.env.example
+.flagsmith
+flagsmith.json
+flagsmith.env
+data/ledger.json
+submission-assets
+node_modules
+dist
+coverage
+*.mp4
+*.webm
