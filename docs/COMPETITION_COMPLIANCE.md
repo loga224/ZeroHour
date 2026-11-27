@@ -34,3 +34,17 @@
 | 22 | Warehouse must be connected or events are rejected (docs) | The setup script stops with instructions if there is no warehouse connection | BLOCKED BY EXTERNAL CONFIGURATION | Enable the warehouse in **both** environments |
 | 23 | Flush before exit (docs) | Node `close(30000)`; browser `flushEvents()` | IMPLEMENTED BUT NOT VERIFIED | Smoke test |
 | 24 | Every variation needs a key (docs) | `feature variant add --key conservative`; the setup script verifies the key | IMPLEMENTED BUT NOT VERIFIED | Setup script |
+
+## Update after live execution (2026-11-27)
+
+These rows are now **VERIFIED** with live evidence ([RESULTS.md](RESULTS.md), [FINAL_AUDIT_REPORT.md](../FINAL_AUDIT_REPORT.md) §15):
+- **#1–2:** a real A/B test with simulated traffic. Experiment #1017, 500 units.
+- **#4–5:** versions behind the flag; a metric from real events.
+- **#6:** results you can explain.
+- **#17–19:** both arms exposed (251/249); conversions attributed with the same identifier; multivariate from the start.
+- **#22–24:** warehouse ingestion (1,608 = 1,608); flush; keyed variation.
+
+Still open:
+- **#8:** public repo.
+- **#10:** demo video.
+- **#14:** registration.

@@ -184,17 +184,35 @@ async function main() {
   // Results: honest empty state, exports disabled without records
   await page.goto(`${BASE}#/results`, { waitUntil: 'networkidle' });
   // Records load asynchronously; wait for the settled state rather than the "Loading records…" frame.
-  const emptyState = await page
-    .waitForSelector('text=No eligible experimental units yet', { timeout: 10000 })
+  const hasOfficial = await page
+    .waitForSelector('text=official · Flagsmith', { timeout: 10000 })
     .then(() => true)
     .catch(() => false);
-  const csvDisabled = await page.locator('button:has-text("Trials CSV")').isDisabled();
-  check('results: honest empty state without committed runs', emptyState);
-  check('results: exports disabled when there are no records', csvDisabled);
+  if (hasOfficial) {
+    const table = (await page.locator('text=Official Flagsmith analysis').locator('xpath=../..').textContent())?.replace(/\s+/g, ' ') ?? '';
+    check('results: official Flagsmith snapshot rendered (counts + chance to beat control)', /control · aggressive/.test(table) && /beats control/.test(table), table.slice(0, 160));
+    await shot(page, 'results-official.jpg');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Trials CSV")')]);
+    const path = await download.path();
+    const csv = path ? (await import('node:fs')).readFileSync(path, 'utf8') : '';
+    const rows = csv.trim().split('\n');
+    check('results: CSV export contains the actual trial records', rows.length === 501 && rows[0]?.includes('safeRecoveryUnder120Seconds') === true, `${rows.length - 1} rows`);
+  } else {
+    const emptyState = await page
+      .waitForSelector('text=No eligible experimental units yet', { timeout: 10000 })
+      .then(() => true)
+      .catch(() => false);
+    check('results: honest empty state without committed runs', emptyState);
+    check('results: exports disabled when there are no records', await page.locator('button:has-text("Trials CSV")').isDisabled());
+  }
 
   // Diagnostics: session log captured lab activity
   await page.goto(`${BASE}#/diagnostics`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('text=Session activity log', { timeout: 10000 });
+  await page.waitForSelector('text=/Explore run/', { timeout: 10000 }).catch(() => {});
   const logged = await page.locator('text=/Explore run|Counterfactual replay|paired diagnostic/').count();
+  const live = await page.locator('text=Flagsmith connected').count();
+  check('live: browser SDK connected to the Flagsmith demo environment', live > 0, live ? 'status "Flagsmith connected"' : 'not connected');
   check('diagnostics: session log records activity', logged > 0, `${logged} entries visible`);
   await shot(page, 'diagnostics-with-activity.jpg');
 

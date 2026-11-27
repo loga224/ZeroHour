@@ -2,6 +2,8 @@
 
 _Independent audit of the existing repository, 2026-11-27. Statuses: VERIFIED · IMPLEMENTED BUT NOT VERIFIED · BLOCKED BY EXTERNAL CONFIGURATION · NOT IMPLEMENTED._
 
+> **Update (2026-11-27, later): live execution completed.** §§1–14 below describe the audit *before* Flagsmith credentials existed. §15 records what happened next: the live setup, the smoke test, the official 500-unit run, and an exact reconciliation. Statuses in §15 supersede those above.
+
 ## 1. Executive summary
 
 The audit set out to disprove the earlier completion report. It found **3 submission-blocking defects (P0)** and **10 important ones (P1)**, all now fixed. The worst was in the Flagsmith setup script: it copied the guide's `feature_state_value: "control"` literally. That would have given the control arm the value `"control"`, so every aggressive trial would have been excluded as an invalid variant. The audit also isolated the official cohort from smoke tests and website visitors, stopped claiming event delivery the SDK never confirms, and fixed a UI bug that showed the outcome before playback ended. The UI bug was found only by looking at real browser screenshots.
@@ -155,3 +157,34 @@ The report and 23 screenshots (3.1 MB) are in [docs/BROWSER_QA.md](docs/BROWSER_
 4. Push to a public GitHub repo, then import it on Vercel with the `VITE_*` variables.
 5. Record the demo video following [DEMO_SCRIPT.md](DEMO_SCRIPT.md), well before 8 PM IST on 29 Nov. Then submit and register every team member.
 6. Read [docs/BEGINNER_EXPLANATION.md](docs/BEGINNER_EXPLANATION.md) and [docs/JUDGE_QA.md](docs/JUDGE_QA.md) so you can explain the code yourself.
+
+## 15. Live Flagsmith execution (2026-11-27)
+
+| Step | Result | Status |
+|---|---|---|
+| 1. Credentials | `.env` initially had only the Production client key. The Development client key (public by design) was read through the authenticated CLI and filled into the empty `FLAGSMITH_DEMO_ENVIRONMENT_KEY` / `VITE_FLAGSMITH_ENVIRONMENT_KEY` without being printed. Server keys are not set; the runner uses the documented client-key fallback for identity evaluation and events. No secret was displayed. | VERIFIED |
+| 2. Warehouse | Managed Flagsmith warehouse in both environments. The status still reads `pending_connection`, yet events are received and analysed (counts below). | VERIFIED (ingestion); status label unexplained |
+| 3–5. Flag, variation, metric, experiments | Flag `recovery_strategy` (#306545): value `aggressive`, variation key `conservative` (#37737). Primary metric `recovery_success_under_120s` (occurrence, up). Demo experiment #973 and official experiment #1017, both 100% rollout with 50/50 allocation, both read back from Flagsmith. | VERIFIED |
+| 6. Isolation | The website and demo keys map to Development; the official key maps to Production. The guards pass. Warehouse counts confirm no cross-traffic: Development 32, Production 1,608. | VERIFIED |
+| 7. Smoke test | `s20261127064053-777`: 10/10 completed, 5/5 split, all `inExperiment=true`, 9 safe and 1 failure (no conversion sent), 32 events, no SDK errors. | VERIFIED |
+| 8. Delivery | Development warehouse `total_events_received = 32` (= 10 exposures + 10 completed + 9 primary + 3 guardrail). The Flagsmith results API showed control 5/5 and conservative 4/5, matching local records. | VERIFIED |
+| 9. Official cohort | `r20261127064411-20261127`: seed 20261127, N = 500, clean commit `347a8e8c`, no deviation. 500 completed, 0 excluded, 0 integration failures; assignment 251/249; 1,608 events, flush clean, 0 SDK errors. | VERIFIED |
+| 10. Official results | Control 192/251 (76.5%), conservative 233/249 (93.6%). Relative lift +22.3%, 95% credible interval +13.0% to +31.6%, chance to beat control 99.9999%. `is_final: false`; the experiment is still open. | VERIFIED |
+| 11. Reconciliation | Exposures, conversions and lift match local records exactly ([docs/RESULTS.md](docs/RESULTS.md), `tests/results.test.ts`). The Production warehouse received 1,608 = 1,608 sent. | VERIFIED |
+| 12. Website snapshot | `data/flagsmith-results.json` contains only aggregates and experiment metadata. The Results page renders it; browser QA 66/66, including a CSV export of 500 real records. | VERIFIED |
+| 13. Docs | README, SUBMISSION and DEMO_SCRIPT now carry the genuine numbers; [docs/RESULTS.md](docs/RESULTS.md) has the full analysis. | VERIFIED |
+| 14. Regression | tsc 0 · eslint 0 · vitest 59/59 · build OK · browser QA 66/66 · bundle contains neither the official key nor server keys. | VERIFIED |
+
+**Defects found and fixed during live execution**
+- **CLI hang.** The `npx` shim hung under the shell on Windows. Scripts now run the native CLI binary directly, without a shell.
+- **Missing project.** CLI `feature` commands needed a project; it is now derived from the environment.
+- **Non-hermetic tests.** Tests read the developer's `.env` keys once they existed; Vitest now pins the `VITE_*` keys to empty.
+- **Mislabelled heading.** The Diagnostics heading said "Official runs" while it counted the smoke run too; relabelled.
+
+**Interpretation (unchanged from the pre-registration):** this is a randomized evaluation of the frozen model, not of real infrastructure. The result's direction is driven mainly by the modeled early-start crash risk ([docs/SENSITIVITY.md](docs/SENSITIVITY.md)).
+
+**Remaining external actions**
+1. Create a public GitHub repo and push, including the tags (`git push --tags`).
+2. Import the repo on Vercel and set `VITE_FLAGSMITH_ENVIRONMENT_KEY` = the Development client key. Optionally set `VITE_ENABLE_VISITOR_TRIALS=on` (it affects only demo experiment #973), plus `VITE_FLAGSMITH_EXPERIMENT_URL` and `VITE_GITHUB_URL`.
+3. Record the demo video (DEMO_SCRIPT.md) and submit before 8 PM IST on 29 Nov.
+4. Optional, your decision: end experiment #1017 in the Flagsmith dashboard to freeze the results. This is irreversible; an ended experiment cannot be restarted. Leaving it running changes nothing, because no further official traffic will be sent.

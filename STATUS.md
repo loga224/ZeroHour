@@ -1,19 +1,20 @@
 # Development Status
 
-_Last updated: 2026-11-27 (after the independent audit). Full details: [FINAL_AUDIT_REPORT.md](FINAL_AUDIT_REPORT.md)._
+_Last updated: 2026-11-27, after the live Flagsmith execution. See [FINAL_AUDIT_REPORT.md](FINAL_AUDIT_REPORT.md) §15 and [docs/RESULTS.md](docs/RESULTS.md)._
 
 | Area | Status | Evidence |
 |---|---|---|
-| Simulation engine, scenarios, both strategies | **VERIFIED** | 55 unit tests; paired sweep; sensitivity sweep |
-| Primary metric (exact-time 120 s rule) | **VERIFIED** | Boundary tests; 8,000-outcome no-change check |
-| Analytics (Wilson, Newcombe, SRM) | **VERIFIED** | Published reference values |
-| Runner: retries, dedupe, cancel, resume, SDK delivery errors, input validation | **VERIFIED** | Fake-client tests |
-| Cohort isolation and pre-registration guards | **VERIFIED** | `resolveCohort` tests; guard code |
-| Frontend: 6 pages, playback, counterfactual, worker diagnostic | **VERIFIED** | Real Edge browser QA, 65/65 checks, screenshots ([docs/BROWSER_QA.md](docs/BROWSER_QA.md)) |
-| Production build; no secrets in bundle or git history | **VERIFIED** | Build output; scans |
-| Flagsmith Node runner and browser visitor trial | **IMPLEMENTED BUT NOT VERIFIED** | Needs credentials |
-| Flagsmith setup via CLI (flag, variation, metric, experiments ×2) | **BLOCKED BY EXTERNAL CONFIGURATION** | Needs an account, `flagsmith login`, and the warehouse enabled in both environments |
-| Official cohort, official results snapshot | **BLOCKED BY EXTERNAL CONFIGURATION** | — |
-| GitHub repo, Vercel deployment | **BLOCKED BY EXTERNAL CONFIGURATION** | — |
+| Simulation engine, scenarios, strategies, primary metric | **VERIFIED** | 59 unit tests; model unchanged since `zh001-prereg` |
+| Flagsmith setup: flag, keyed variation, metric, experiments (demo #973, official #1017) | **VERIFIED** | Created via the CLI; configuration read back from Flagsmith |
+| Environment isolation (Development = demo/website, Production = official) | **VERIFIED** | Key mapping checked; warehouse counts: Development stayed at 32 events while Production received 1,608 |
+| Smoke test (Development, 10 units) | **VERIFIED** | 5/5 split; 32 events sent = 32 received; Flagsmith counts match local (5/5, 4/5) |
+| Official cohort (Production, 500 units, pre-registered) | **VERIFIED** | Run `r20261127064411-20261127`: 500 completed, 0 excluded, 0 failed; 1,608 events sent = received |
+| Official results + reconciliation | **VERIFIED** | Exposures, conversions and lift match exactly (`scripts/reconcile.ts`, test) |
+| Website snapshot (official results rendered) | **VERIFIED** | Browser QA 66/66 incl. CSV export of 500 records |
+| Browser SDK live connection (demo environment) | **VERIFIED** | Browser QA: "Flagsmith connected", demo experiment #973 seen |
+| Browser live visitor trial (sending events) | **IMPLEMENTED BUT NOT VERIFIED** | Disabled by default; needs `VITE_ENABLE_VISITOR_TRIALS=on` |
+| Production build, no secrets in bundle | **VERIFIED** | Build; bundle scan (no official key, no server keys) |
+| GitHub repo, Vercel deployment | **BLOCKED BY EXTERNAL CONFIGURATION** | Needs the developer's accounts |
 | Demo video | **NOT IMPLEMENTED** | Developer records it from [DEMO_SCRIPT.md](DEMO_SCRIPT.md) |
-| Dev-tooling vulnerabilities (Vite 5 / Vitest 2) | Remaining, P2 | Production deps: 0 vulnerabilities |
+| Warehouse status label | Note | Both connections still report `pending_connection`, although events are ingested and analysed |
+| Dev-tooling vulnerabilities (Vite 5 / Vitest 2) | Remaining P2 | Production deps: 0 vulnerabilities |

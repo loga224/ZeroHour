@@ -1,5 +1,7 @@
 # Mock judging scorecard — INTERNAL assessment
 
+> **Re-scored after live execution (2026-11-27, internal, not a prediction):** Use of Flagsmith **20** (+6: live experiment #1017 run, exact reconciliation, isolated environments), Impact **15** (unchanged: still a synthetic model), Creativity **18**, Demo video **0** (still not recorded). **Total 53/100.** The video is now by far the highest-value remaining item. The original pre-execution assessment follows.
+
 > This is an internal, critical self-assessment written on 2026-11-27, before any live Flagsmith data or demo video existed. It is **not** a prediction of official judging. Scores reflect the current state of the repo, not its potential.
 
 | Criterion | Score /25 | Main reason |

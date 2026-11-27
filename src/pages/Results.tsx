@@ -1,6 +1,7 @@
 import { Download, ExternalLink } from 'lucide-react';
 import { DurationHistogram, IntervalChart } from '../components/charts';
 import { Card, Empty, Notice, PageHeader, StrategyPill, Tag } from '../components/ui';
+import { summarizeSnapshot } from '../data/officialData';
 import { useAnalysis } from '../data/useAnalysis';
 import { MIN_PER_ARM, type VariantSummary } from '../experiment/analytics';
 import { EVENTS, EXPERIMENT_ID, FLAG_KEY, HYPOTHESIS } from '../experiment/constants';
@@ -42,14 +43,73 @@ function FlagsmithSnapshot({ snapshot }: { snapshot: ReturnType<typeof useAnalys
         directly.
       </Empty>
     );
+  const sum = summarizeSnapshot(snapshot);
+  const label = (k: string) => (k === 'control' ? 'control · aggressive' : k);
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted">
         <Tag tone="ok">official · Flagsmith</Tag>
-        <span>experiment #{snapshot.experimentId} · status {snapshot.experimentStatus ?? 'unknown'} · fetched {snapshot.fetchedAt.replace('T', ' ').slice(0, 19)} UTC</span>
+        <span>
+          experiment #{snapshot.experimentId} · {snapshot.experimentName} · results as of {(sum?.asOf ?? snapshot.fetchedAt).replace('T', ' ').slice(0, 19)} UTC
+          {sum?.isFinal === false && ' · experiment still running (not final)'}
+        </span>
       </div>
-      <p className="mb-2 text-xs text-muted">Raw response from the Flagsmith results API, shown verbatim (Bayesian engine: chance to beat control, 95% credible interval).</p>
-      <pre className="max-h-96 overflow-auto rounded-md bg-panel p-3 font-mono text-[11px] text-slate-200">{JSON.stringify(snapshot.results, null, 2)}</pre>
+      {sum ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-muted">
+                <tr>
+                  <th className="py-1 pr-3 font-medium">Variation</th>
+                  <th className="py-1 pr-3 font-medium">Exposed</th>
+                  <th className="py-1 pr-3 font-medium">Converted</th>
+                  <th className="py-1 font-medium">Rate</th>
+                </tr>
+              </thead>
+              <tbody className="font-mono">
+                {sum.variants.map((v) => (
+                  <tr key={v.key} className="border-t border-line">
+                    <td className="py-2 pr-3 font-sans">{label(v.key)}</td>
+                    <td className="pr-3">{v.n}</td>
+                    <td className="pr-3">{v.converted}</td>
+                    <td>{pct(v.n ? v.converted / v.n : null)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {sum.inference ? (
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <dt className="text-xs text-muted">Chance {sum.inference.variant} beats control</dt>
+                <dd className="font-mono text-lg">{(sum.inference.chanceToWin * 100).toFixed(4)}%</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Relative lift (Bayesian)</dt>
+                <dd className="font-mono text-lg">{pct(sum.inference.lift)}</dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="text-xs text-muted">95% credible interval for the relative lift</dt>
+                <dd className="font-mono">
+                  {pct(sum.inference.ciLow)} to {pct(sum.inference.ciHigh)}{' '}
+                  {sum.inference.ciLow > 0 || sum.inference.ciHigh < 0 ? <Tag tone="ok">excludes 0</Tag> : <Tag tone="warn">includes 0 — inconclusive</Tag>}
+                </dd>
+              </div>
+              <p className="col-span-2 text-xs text-muted">
+                Win probability is Flagsmith's Bayesian belief given this data and model — not a significance test, and not evidence about real infrastructure.
+              </p>
+            </dl>
+          ) : (
+            <Notice tone="warn">Flagsmith has not produced an inference yet (each arm needs ≥50 identities and ≥5 conversions).</Notice>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-muted">Unrecognised results format — raw response below.</p>
+      )}
+      <details className="mt-3">
+        <summary className="cursor-pointer text-xs text-muted hover:text-ink">Raw Flagsmith results response</summary>
+        <pre className="mt-2 max-h-96 overflow-auto rounded-md bg-panel p-3 font-mono text-[11px] text-slate-200">{JSON.stringify(snapshot.results, null, 2)}</pre>
+      </details>
     </div>
   );
 }

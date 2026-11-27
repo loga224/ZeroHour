@@ -79,7 +79,12 @@ The share of incidents with at least one secondary failure:
 It is computed app-side, because Flagsmith's API spelling for a "lower is better" experiment metric is not documented. We did not guess it. *(Audit fix.)*
 
 **17. What do the official results establish?**
-Pending; nothing has been collected yet. Once collected, they show which strategy has the higher safe-recovery rate **in this model**, with Flagsmith's chance-to-beat-control and credible interval.
+Within the frozen model, conservative recovery has a higher safe-recovery rate than aggressive:
+- **Rates:** 233/249 = 93.6% vs 192/251 = 76.5%.
+- **Flagsmith:** relative lift +22.3%, 95% credible interval +13.0% to +31.6%, chance to beat control 99.9999% (experiment #1017).
+- **Guardrail:** improved too, from 53.8% to 19.3% of units with a secondary failure.
+- **Speed:** aggressive stays faster when it succeeds (median 31.6 s vs 47.4 s).
+- **Reconciliation:** the counts match our local records exactly ([RESULTS.md](RESULTS.md)).
 
 **18. What do they not establish?**
 - That either strategy is better on real infrastructure.
@@ -105,8 +110,8 @@ Fit the scenario parameters (durations, failure and crash rates) from postmortem
 **23. Greatest limitations?**
 - The data is synthetic, and the result direction is driven by the assumptions.
 - Five services and four scenario families are a simplification.
-- It has no live results yet.
 - The guardrail is not configured in Flagsmith.
+- The Flagsmith warehouse status label still says `pending_connection`, although events are ingested and analysed.
 
 **24. How can another developer reproduce it?**
 `npm ci`, then follow the "Run the experiment" steps in the README. The run files record the seed, model version and git commit; scenarios are deterministic. Flagsmith assignment is deterministic per identity, so the same run IDs reproduce the same arms.

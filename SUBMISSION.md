@@ -57,7 +57,20 @@ See [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
 ## Actual experiment results
 
-_Not yet collected. This section is filled only from `data/runs/*.json` and the official Flagsmith snapshot (`data/flagsmith-results.json`)._
+Pre-registered official cohort: 500 units, seed 20261127, Flagsmith Production experiment #1017, run `r20261127064411-20261127`, no deviations or exclusions.
+
+| Variation | Exposed | Safe ≤120 s | Rate |
+|---|---|---|---|
+| aggressive (control) | 251 | 192 | 76.5% |
+| conservative | 249 | 233 | 93.6% |
+
+- **Flagsmith:** relative lift +22.3% (95% credible interval +13.0% to +31.6%); chance to beat control 99.9999%.
+- **App-side:** +17.1 pp (Newcombe 95% CI +11.0 to +23.2 pp).
+- **Guardrail not breached.** Secondary failures were 53.8% vs 19.3%.
+- **Aggressive is faster when it works:** median 31.6 s vs 47.4 s.
+- **Reconciled exactly.** Flagsmith's counts and lift match the local trial records, and the warehouse received all 1,608 events sent.
+
+**Interpretation.** Within the frozen model, conservative recovery is safer, at the cost of speed. This is a randomized evaluation of the model, not proof about real infrastructure. The sensitivity analysis shows the direction depends mainly on the modeled early-start crash risk. Full write-up: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Technical architecture
 

@@ -53,7 +53,7 @@ export default function Diagnostics() {
         }
       />
 
-      <h2 className="mb-2 text-sm font-semibold text-muted">Official runs (from run records)</h2>
+      <h2 className="mb-2 text-sm font-semibold text-muted">All committed runs — official + smoke (from run records)</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Exposures recorded" value={official.exposures} hint={`${official.runs} run(s)`} />
         <Stat

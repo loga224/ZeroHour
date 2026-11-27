@@ -221,7 +221,21 @@ There are 55 Vitest tests. They cover:
 
 ## Results
 
-**Status: no official runs have been collected yet.** This section will be filled in from `data/runs/*.json` and `data/flagsmith-results.json` once the experiment has run. It will not contain any invented numbers.
+**Official cohort collected 2026-11-27.** This was the pre-registered run `r20261127064411-20261127`: 500 units, seed 20261127, commit `347a8e8c`, with no deviation. It ran in Flagsmith Production as experiment #1017. Full details, with reconciliation, are in [docs/RESULTS.md](docs/RESULTS.md).
+
+| Variation | Exposed | Safe recoveries ≤120 s | Rate |
+|---|---|---|---|
+| control = aggressive | 251 | 192 | 76.5% |
+| conservative | 249 | 233 | 93.6% |
+
+- **Flagsmith (official, Bayesian):** relative lift **+22.3%**, 95% credible interval **+13.0% to +31.6%**, chance to beat control **99.9999%**. The experiment is still open in Flagsmith (`is_final: false`), and no further traffic is planned.
+- **App-side (frequentist, descriptive):** absolute difference **+17.1 pp** (Newcombe 95% CI +11.0 to +23.2 pp).
+- **Guardrail not breached.** Units with a secondary failure: 53.8% aggressive vs 19.3% conservative.
+- **Speed/safety trade-off.** Aggressive is faster when it succeeds: median time to recovery 31.6 s vs 47.4 s.
+- **Reconciliation.** Flagsmith's exposures (251/249), conversions (192/233) and lift match the local trial records exactly. The Production warehouse received exactly the 1,608 events the runner sent.
+- **Smoke test.** The Development smoke test (`s20261127064053-777`, 10 units) is kept separate and excluded from these results.
+
+**How to read this:** the result holds **for the frozen simulation model**. The sensitivity analysis shows its direction is driven mainly by the modeled crash risk of starting services before their dependencies are ready. It is not evidence about real infrastructure.
 
 ## Limitations
 
