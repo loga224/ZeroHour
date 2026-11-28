@@ -5,7 +5,7 @@
 **Track:** 01 — Test Something Real
 **Repository:** https://github.com/loga224/ZeroHour
 **Live demo:** https://zerohour-ochre.vercel.app
-**Demo video:** _add the upload link (local file: `submission-assets/ZeroHour_Demo_Final.mp4`, 2:37)_
+**Demo video:** https://youtu.be/uEYACNhGpag (2:37, Unlisted)
 
 ## Short description
 

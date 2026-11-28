@@ -2,7 +2,19 @@
 
 > **Recover faster. Prove it's safer.**
 
-**Live demo:** https://zerohour-ochre.vercel.app · **Source:** https://github.com/loga224/ZeroHour · **Official experiment:** Flagsmith #1017 — [results](docs/RESULTS.md)
+**Project owner:** Loganathan R ([@loga224](https://github.com/loga224)) · WeMakeDevs × Flagsmith Toggle Wars 2026 · Track 01 — Test Something Real
+
+| 🎬 Demo video (2:37) | 🌐 Live demo | 📦 Source | 📊 Official experiment |
+|---|---|---|---|
+| https://youtu.be/uEYACNhGpag | https://zerohour-ochre.vercel.app | https://github.com/loga224/ZeroHour | Flagsmith #1017 — [results](docs/RESULTS.md) |
+
+[![ZeroHour demo video](https://img.youtube.com/vi/uEYACNhGpag/hqdefault.jpg)](https://youtu.be/uEYACNhGpag)
+
+**The result in one line.** In 500 pre-registered, Flagsmith-assigned simulated incidents, the share recovered safely within 120 s was:
+- **aggressive:** 192/251 = **76.5%**
+- **conservative:** 233/249 = **93.6%**
+
+Flagsmith reports a relative lift of +22.3% (95% credible interval +13.0% to +31.6%). Aggressive was still faster when it succeeded. This result holds **within the simulation model**, not for real servers.
 
 ZeroHour is an incident-recovery laboratory. It runs a **real Flagsmith Experimentation A/B test** to compare two recovery algorithms, *aggressive* and *conservative*, on reproducible, simulated service failures. The goal is evidence about which one is safer *before* you trust either in production.
 
@@ -189,7 +201,7 @@ git add data/ && git commit -m "ZH-001 results" && git push   # redeploys the si
 
 ```bash
 npm run typecheck && npm run lint && npm test && npm run build
-npm run qa:browser   # real-browser QA (system Edge/Chrome): 3 viewports, all pages, workflows, screenshots
+npm run qa:browser   # real-browser QA (system Google Chrome): 3 viewports, all pages, workflows, screenshots
 npm run calibrate    # paired model sanity sweep (diagnostic only, no Flagsmith calls)
 npm run sensitivity  # assumption sensitivity sweep → docs/SENSITIVITY.md (diagnostic only)
 ```
@@ -267,6 +279,21 @@ There are 55 Vitest tests. They cover:
 | [docs/COMPETITION_COMPLIANCE.md](docs/COMPETITION_COMPLIANCE.md) | Rule-by-rule compliance |
 | [docs/BROWSER_QA.md](docs/BROWSER_QA.md) | Real-browser QA report + screenshots |
 | [FINAL_AUDIT_REPORT.md](FINAL_AUDIT_REPORT.md) | Audit findings, fixes, remaining actions |
+| [FINAL_SUBMISSION_REPORT.md](FINAL_SUBMISSION_REPORT.md) | Final verified status of every deliverable |
+| [docs/FINAL_PROFESSOR_REVIEW.md](docs/FINAL_PROFESSOR_REVIEW.md) · [docs/FINAL_JUDGE_REVIEW.md](docs/FINAL_JUDGE_REVIEW.md) | Strict internal critique and hardest objections |
+| [docs/COMPLETE_TECHNICAL_GUIDE.md](docs/COMPLETE_TECHNICAL_GUIDE.md) | Six-level guide from basics to statistics and security |
+| [docs/FINAL_JUDGE_QA.md](docs/FINAL_JUDGE_QA.md) · [docs/MOCK_INTERVIEW.md](docs/MOCK_INTERVIEW.md) · [docs/JUDGE_QUICK_REVISION.md](docs/JUDGE_QUICK_REVISION.md) | 100 judge questions, presentation scripts, one-page revision sheet |
+
+## AI-assisted development disclosure
+
+ZeroHour was developed by Loganathan R using AI-assisted software engineering tools for implementation, testing, debugging and documentation. The hackathon rules allow this: "AI coding assistants are allowed. You have to understand the code you submit and be able to explain it."
+- **Loganathan R** chose the idea, track and hosting; set up and authorized the Flagsmith, GitHub and Vercel accounts; approved the pre-registered experiment plan; reviewed the outputs; and published the demo video.
+- **The AI tools** produced most of the code, tests and documentation, and ran the experiment pipeline under his direction.
+- **The demo narration** is a synthetic text-to-speech voice, and the video says so.
+
+Study material the developer uses to explain the project:
+- [docs/COMPLETE_TECHNICAL_GUIDE.md](docs/COMPLETE_TECHNICAL_GUIDE.md)
+- [docs/FINAL_JUDGE_QA.md](docs/FINAL_JUDGE_QA.md)
 
 ## License
 

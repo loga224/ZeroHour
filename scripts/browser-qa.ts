@@ -1,5 +1,5 @@
 ﻿/**
- * Real-browser QA using the system Microsoft Edge (or Chrome) via playwright-core.
+ * Real-browser QA using the system Google Chrome via playwright-core.
  * Serves the production build (`npm run build` first), visits every page at three viewports,
  * captures screenshots, console/page/network errors and horizontal overflow, and drives the
  * main workflows. Writes docs/screenshots/*.jpg and docs/BROWSER_QA.md.
@@ -88,7 +88,7 @@ async function main() {
   await waitForServer();
   let browser;
   try {
-    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    browser = await chromium.launch({ channel: 'chrome', headless: true });
   } catch {
     browser = await chromium.launch({ channel: 'chrome', headless: true });
   }

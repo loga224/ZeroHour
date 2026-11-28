@@ -4,6 +4,12 @@
   "version": "0.1.0",
   "description": "ZeroHour — Experimental Incident Recovery Intelligence. Recover faster. Prove it's safer.",
   "license": "MIT",
+  "author": "Loganathan R (https://github.com/loga224)",
+  "homepage": "https://zerohour-ochre.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/loga224/ZeroHour.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

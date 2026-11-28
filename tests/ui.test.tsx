@@ -28,10 +28,12 @@ describe('identity persistence', () => {
 });
 
 describe('app smoke', () => {
-  it('renders overview with honest empty state and navigates to every page', async () => {
+  it('renders overview from the committed official run and navigates to every page', async () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: /Recover faster/i })).toBeInTheDocument();
-    expect(await screen.findByText(/No official trials recorded yet/i)).toBeInTheDocument();
+    // Deterministic: wait for the committed official run (500 units) to load, not a transient loading state.
+    expect(await screen.findByText(/eligible official units · 1 run\(s\)/i)).toBeInTheDocument();
+    expect(screen.getByText('500')).toBeInTheDocument();
     expect(screen.getAllByText(/Flagsmith not configured/i).length).toBeGreaterThan(0);
 
     for (const [hash, heading] of [

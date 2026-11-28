@@ -5,7 +5,7 @@
  *   $env:FFMPEG_PATH="D:\zerohour-media-tools\node_modules\ffmpeg-static\ffmpeg.exe";
  *   $env:OUT_DIR="D:\hackathon\submission-assets"; npx tsx scripts/video/make-demo-video.ts
  *
- * Pipeline (low memory): Windows SAPI text-to-speech → WAV per scene; Playwright (system Edge)
+ * Pipeline (low memory): Windows SAPI text-to-speech → WAV per scene; Playwright (system Chrome)
  * records each scene at 1920×1080 with burned-in captions and a visible cursor; FFmpeg trims,
  * muxes audio and encodes H.264/AAC; scenes are concatenated. Also writes an SRT, a silent cut,
  * a thumbnail and the narration script. Output stays outside git (submission-assets is ignored).
@@ -340,7 +340,7 @@ async function main() {
 
   let browser: Browser;
   try {
-    browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--disable-gpu'] });
+    browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-gpu'] });
   } catch {
     browser = await chromium.launch({ channel: 'chrome', headless: true });
   }

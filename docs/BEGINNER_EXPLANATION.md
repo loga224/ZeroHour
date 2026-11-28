@@ -1,5 +1,7 @@
 # ZeroHour explained simply
 
+> For the full six-level course (basics → application → architecture → Flagsmith → statistics → security) see [COMPLETE_TECHNICAL_GUIDE.md](COMPLETE_TECHNICAL_GUIDE.md); for judge preparation see [JUDGE_QUICK_REVISION.md](JUDGE_QUICK_REVISION.md), [FINAL_JUDGE_QA.md](FINAL_JUDGE_QA.md) and [MOCK_INTERVIEW.md](MOCK_INTERVIEW.md).
+
 ## What ZeroHour does
 When computer systems break, engineers must fix them. One way is to restart everything at once (fast, but risky). Another is to fix things in the right order and check each step (safer, but slower).
 
